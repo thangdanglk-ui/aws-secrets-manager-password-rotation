@@ -4,7 +4,7 @@
 > **Giảng viên hướng dẫn:** TS. Huỳnh Xuân Phụng  
 > **Nhóm thực hiện (2 thành viên):**  
 > - **Thành viên 1:** Trần Đăng Thắng – MSSV: `24110333` (`thangdanglk-ui`) — Hạ tầng AWS, KMS & Lambda Rotation  
-> - **Thành viên 2:** `[Chờ cập nhật Họ tên – MSSV]` — Ứng dụng (Caching), CloudWatch & Kiểm thử  
+> - **Thành viên 2:** Nguyễn Công Vinh — MSSV: `24110384` Ứng dụng (Caching), CloudWatch & Kiểm thử  
 > **Môi trường triển khai:** AWS Academy Learner Lab (`us-east-1`, IAM: `LabRole` & `LabInstanceProfile`)  
 
 ---
