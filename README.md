@@ -2,8 +2,10 @@
 
 > **Đồ án môn học:** Điện toán đám mây (Cloud Computing đợt 2) – HK1 2026-2027  
 > **Giảng viên hướng dẫn:** TS. Huỳnh Xuân Phụng  
-> **Sinh viên thực hiện:** Trần Đăng Thắng – MSSV: 24110333  
-> **Môi trường triển khai:** AWS Academy Learner Lab (`us-east-1`, IAM: `LabRole`)  
+> **Nhóm thực hiện (2 thành viên):**  
+> - **Thành viên 1:** Trần Đăng Thắng – MSSV: `24110333` (`thangdanglk-ui`) — Hạ tầng AWS, KMS & Lambda Rotation  
+> - **Thành viên 2:** `[Chờ cập nhật Họ tên – MSSV]` — Ứng dụng (Caching), CloudWatch & Kiểm thử  
+> **Môi trường triển khai:** AWS Academy Learner Lab (`us-east-1`, IAM: `LabRole` & `LabInstanceProfile`)  
 
 ---
 
@@ -13,8 +15,8 @@ Trong các hệ thống ứng dụng truyền thống, thông tin đăng nhập 
 
 Đề tài **Automated Database Password Rotation with Secrets Manager** xây dựng giải pháp toàn diện:
 * Quản lý tập trung và mã hóa thông tin kết nối CSDL (Amazon RDS MySQL) bằng **AWS Secrets Manager** và **AWS KMS**.
-* Tự động hóa chu kỳ đổi mật khẩu định kỳ không cần con người can thiệp nhờ hàm **AWS Lambda Rotation**.
-* Xây dựng ứng dụng web thích ứng động: tự động truy vấn lại Secret mới nhất khi phát hiện mã lỗi xác thực, đảm bảo hệ thống duy trì hoạt động với **0 giây downtime**.
+* Tự động hóa chu kỳ đổi mật khẩu định kỳ nhờ **Lambda rotation template** đặt trong cùng VPC với RDS (sử dụng quyền `LabRole`).
+* Xây dựng ứng dụng Python/Node.js trên **Amazon EC2** (`LabInstanceProfile`) đọc secret động **có cơ chế caching** và tự động làm mới cache khi mật khẩu xoay vòng, đảm bảo hệ thống hoạt động bình thường với **0 giây downtime**.
 
 ---
 
@@ -37,14 +39,15 @@ Tuân thủ quy định quản lý chi phí và giám sát tài nguyên của AW
 aws-secrets-manager-password-rotation/
 ├── docs/
 │   ├── architecture/
-│   │   └── architecture_diagram_v1.md    # Sơ đồ kiến trúc v1 & giải trình dịch vụ
+│   │   ├── architecture_diagram_v1.md     # Sơ đồ kiến trúc v1 & giải trình dịch vụ
+│   │   └── architecture_diagram_v1.png    # Hình ảnh sơ đồ kiến trúc v1
 │   └── worklogs/
-│       └── worklog_week_1.md              # Nhật ký công việc Tuần 1 (≥ 8.0h)
+│       └── worklog_week_1.md              # Nhật ký công việc Tuần 1 (≥ 8.0h/người)
 ├── evidence/
 │   └── w1/                                # Ảnh chụp màn hình minh chứng Tuần 1
 ├── infra/
 │   └── vpc-rds-foundation.yaml            # Template CloudFormation dựng hạ tầng
-├── src/                                   # Mã nguồn ứng dụng web Python (Tuần 2)
+├── src/                                   # Mã nguồn ứng dụng đọc secret có caching (sẽ bổ sung)
 ├── .gitignore
 └── README.md
 ```
@@ -62,5 +65,5 @@ aws-secrets-manager-password-rotation/
 6. Chờ khoảng 10 - 15 phút để CloudFormation hoàn tất khởi tạo mạng VPC, Subnets, Security Group, RDS MySQL và Secret trong Secrets Manager.
 
 ### Dọn dẹp / Tắt tài nguyên bảo vệ Budget (Cleanup):
-* **Sau mỗi buổi thực hành**: Truy cập AWS RDS Console, chọn database `db-mysql-app` -> chọn **Actions** -> **Stop temporarily** để dừng tính phí máy chủ.
+* **Sau mỗi buổi thực hành**: Truy cập AWS RDS Console, chọn database `rds-mysql-password-rotation` -> chọn **Actions** -> **Stop temporarily** (và Stop EC2 nếu đang chạy) để dừng tính phí máy chủ.
 * **Xóa hoàn toàn khi kết thúc đồ án**: Vào AWS CloudFormation Console -> Chọn stack `stack-password-rotation-w1` -> Bấm **Delete** để giải phóng toàn bộ tài nguyên, đảm bảo an toàn tuyệt đối cho ngân sách $100.
