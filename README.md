@@ -43,17 +43,20 @@ aws-secrets-manager-password-rotation/
 │   ├── architecture/
 │   │   ├── architecture_diagram_v1.md     # Sơ đồ kiến trúc v1 & giải trình dịch vụ
 │   │   └── architecture_diagram_v1.png    # Hình ảnh sơ đồ kiến trúc v1
+│   ├── research/
+│   │   └── secret_caching_and_labrole.md  # Nghiên cứu Secret Caching & quy chuẩn LabRole
 │   └── worklogs/
-│       └── worklog_week_1.md              # Worklog Tuần 1 (TV1: 10.5h; TV2 đang cập nhật)
+│       └── worklog_week_1.md              # Worklog Tuần 1 (TV1: 10.5h; TV2: 8.5h)
 ├── evidence/
 │   └── w1/                                # Ảnh chụp màn hình minh chứng Tuần 1
 ├── infra/
 │   └── vpc-rds-foundation.yaml            # Template CloudFormation dựng hạ tầng
+├── src/                                   # Khung thư mục mã nguồn ứng dụng (triển khai từ Tuần 2)
 ├── .gitignore
 └── README.md
 ```
 
-Lưu ý: thư mục `src/` (mã nguồn ứng dụng đọc secret có caching) sẽ được bổ sung ở Tuần 2.
+Lưu ý: thư mục `src/` đã có khung (`.gitkeep`); mã nguồn ứng dụng đọc secret có caching sẽ được bổ sung ở Tuần 2.
 
 ---
 
