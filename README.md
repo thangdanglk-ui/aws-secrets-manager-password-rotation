@@ -49,7 +49,7 @@ aws-secrets-manager-password-rotation/
 │   └── w1/                                # Ảnh chụp màn hình minh chứng Tuần 1
 ├── infra/
 │   └── vpc-rds-foundation.yaml            # Template CloudFormation dựng hạ tầng
-├── src/                                   # Khung mã nguồn ứng dụng đọc secret có caching
+├── src/                                   # Khung thư mục mã nguồn ứng dụng (triển khai từ Tuần 2)
 ├── .gitignore
 └── README.md
 ```
