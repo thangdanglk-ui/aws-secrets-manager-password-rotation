@@ -4,7 +4,7 @@
 > **Giảng viên hướng dẫn:** TS. Huỳnh Xuân Phụng  
 > **Nhóm thực hiện (2 thành viên):**  
 > - **Thành viên 1:** Trần Đăng Thắng – MSSV: `24110333` (`thangdanglk-ui`) — Hạ tầng AWS, KMS & Lambda Rotation  
-> - **Thành viên 2:** Nguyễn Công Vinh — MSSV: `24110384` Ứng dụng (Caching), CloudWatch & Kiểm thử  
+> - **Thành viên 2:** Nguyễn Công Vinh — MSSV: `24110384` — Ứng dụng (Caching), CloudWatch & Kiểm thử  
 > **Môi trường triển khai:** AWS Academy Learner Lab (`us-east-1`, IAM: `LabRole` & `LabInstanceProfile`)  
 
 ---
@@ -31,6 +31,8 @@ Tuân thủ quy định quản lý chi phí và giám sát tài nguyên của AW
 | `Environment` | `Dev` | Xác định môi trường phát triển và kiểm thử |
 | `ManagedBy` | `CloudFormation` | Đánh dấu tài nguyên được quản lý bởi IaC |
 
+Ghi chú: template Tuần 1 đã gắn 3 thẻ `Project`, `Owner`, `Environment`; thẻ `ManagedBy` sẽ được bổ sung khi chuẩn hóa IaC.
+
 ---
 
 ## 3. Cấu trúc thư mục dự án
@@ -42,15 +44,16 @@ aws-secrets-manager-password-rotation/
 │   │   ├── architecture_diagram_v1.md     # Sơ đồ kiến trúc v1 & giải trình dịch vụ
 │   │   └── architecture_diagram_v1.png    # Hình ảnh sơ đồ kiến trúc v1
 │   └── worklogs/
-│       └── worklog_week_1.md              # Nhật ký công việc Tuần 1 (≥ 8.0h/người)
+│       └── worklog_week_1.md              # Worklog Tuần 1 (TV1: 10.5h; TV2 đang cập nhật)
 ├── evidence/
 │   └── w1/                                # Ảnh chụp màn hình minh chứng Tuần 1
 ├── infra/
 │   └── vpc-rds-foundation.yaml            # Template CloudFormation dựng hạ tầng
-├── src/                                   # Mã nguồn ứng dụng đọc secret có caching (sẽ bổ sung)
 ├── .gitignore
 └── README.md
 ```
+
+Lưu ý: thư mục `src/` (mã nguồn ứng dụng đọc secret có caching) sẽ được bổ sung ở Tuần 2.
 
 ---
 
@@ -61,8 +64,8 @@ aws-secrets-manager-password-rotation/
 2. Truy cập dịch vụ **AWS CloudFormation** -> Chọn **Create stack (with new resources)**.
 3. Tải lên tệp template `infra/vpc-rds-foundation.yaml`.
 4. Đặt tên Stack: `stack-password-rotation-w1`.
-5. Điền các tham số cấu hình (mật khẩu khởi tạo RDS, username) và bấm **Submit**.
-6. Chờ khoảng 10 - 15 phút để CloudFormation hoàn tất khởi tạo mạng VPC, Subnets, Security Group, RDS MySQL và Secret trong Secrets Manager.
+5. Điền tham số cấu hình: username (mặc định `admin`), mật khẩu khởi tạo RDS (8–32 ký tự, không dùng `/`, `@`, `"` và khoảng trắng — template không lưu mật khẩu mặc định) và tên database (mặc định `appdb`), sau đó bấm **Submit**.
+6. Chờ khoảng 5 - 15 phút để CloudFormation hoàn tất khởi tạo mạng VPC, Subnets, Security Group, RDS MySQL và Secret trong Secrets Manager.
 
 ### Dọn dẹp / Tắt tài nguyên bảo vệ Budget (Cleanup):
 * **Sau mỗi buổi thực hành**: Truy cập AWS RDS Console, chọn database `rds-mysql-password-rotation` -> chọn **Actions** -> **Stop temporarily** (và Stop EC2 nếu đang chạy) để dừng tính phí máy chủ.

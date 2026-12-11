@@ -2,7 +2,7 @@
 
 > **Dự án:** Automated Database Password Rotation with Secrets Manager (Group: Databases)  
 > **Thành viên 1:** Trần Đăng Thắng – MSSV: `24110333`  
-> **Thành viên 2:** `[Chờ cập nhật Họ tên – MSSV]`  
+> **Thành viên 2:** Nguyễn Công Vinh – MSSV: `24110384`  
 > **Môn học:** Điện toán đám mây (Đợt 2 – HK1 2026-2027) – GVHD: TS. Huỳnh Xuân Phụng  
 
 ---
