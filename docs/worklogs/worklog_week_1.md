@@ -1,6 +1,6 @@
 # Appendix A – Weekly Worklog (Tuần 1)
 
-* **Tuần thực hiện:** Tuần 1 (Từ ngày 30/11/2026 đến ngày 11/12/2026)  
+* **Tuần thực hiện:** Tuần 1 (Từ ngày 03/12/2026 đến ngày 12/12/2026)  
 * **Đề tài:** Automated Database Password Rotation with Secrets Manager (Group: Databases)  
 * **Giảng viên hướng dẫn:** TS. Huỳnh Xuân Phụng  
 * **Thành viên 1 (Hạ tầng AWS, KMS & Lambda Rotation):** Trần Đăng Thắng – MSSV: `24110333`  
