@@ -26,8 +26,9 @@ Parameters:
     NoEcho: true
     MinLength: 8
     MaxLength: 32
-    Default: PassRotation2026!
-    Description: Initial master password for Amazon RDS MySQL (will be rotated by Secrets Manager)
+    Description: >
+      Initial master password for Amazon RDS MySQL (will be rotated by Secrets Manager).
+      Enter it manually when deploying - never store the real password in this template or Git.
 
   DbName:
     Type: String
@@ -206,6 +207,7 @@ Resources:
   # 7. Amazon RDS MySQL Database (db.t3.micro - Learner Lab Compliant)
   RdsDatabase:
     Type: AWS::RDS::DBInstance
+    DeletionPolicy: Delete
     Properties:
       DBInstanceIdentifier: rds-mysql-password-rotation
       Engine: mysql
@@ -221,8 +223,8 @@ Resources:
         - !Ref RdsSecurityGroup
       PubliclyAccessible: false
       MultiAZ: false
+      DeletionProtection: false
       BackupRetentionPeriod: 1
-      DeletionPolicy: Delete
       Tags:
         - Key: Name
           Value: rds-mysql-password-rotation
