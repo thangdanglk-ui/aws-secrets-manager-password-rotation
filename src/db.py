@@ -1,6 +1,7 @@
-"""Amazon RDS MySQL client with rotation-aware cache invalidation and CRUD."""
+"""Amazon RDS MySQL client with rotation-aware cache invalidation, backoff retry, and CRUD."""
 
 import logging
+import time
 from typing import Any, Callable, Dict, List, Optional, TypeVar
 
 import pymysql
@@ -16,15 +17,21 @@ MYSQL_ACCESS_DENIED_ERROR = 1045
 
 
 class DatabaseClient:
-    """Executes RDS MySQL queries using cached secrets and retries once on rotation."""
+    """Executes RDS MySQL queries using cached secrets and retries with backoff on 1045."""
 
     def __init__(
         self,
         cache_manager: SecretCacheManager,
         connector: Optional[Callable[..., Any]] = None,
+        max_attempts: int = Config.DB_RETRY_MAX_ATTEMPTS,
+        backoff_seconds: float = Config.DB_RETRY_BACKOFF_SECONDS,
+        sleep_fn: Optional[Callable[[float], None]] = None,
     ) -> None:
         self.cache_manager = cache_manager
         self._connector = connector or pymysql.connect
+        self.max_attempts = max(1, max_attempts)
+        self.backoff_seconds = max(0.0, backoff_seconds)
+        self._sleep = sleep_fn or time.sleep
 
     def _open_connection(self, creds: Dict[str, Any]) -> Any:
         return self._connector(
@@ -47,10 +54,10 @@ class DatabaseClient:
         )
 
     def execute_with_retry(self, operation: Callable[[Any], T]) -> T:
-        """Run a DB operation; on MySQL 1045, invalidate cache, refresh secret, and retry once."""
+        """Run a DB operation; on MySQL 1045, invalidate cache, wait with backoff, and retry."""
         last_error: Optional[Exception] = None
-        for attempt in range(2):
-            creds = self.cache_manager.get_secret(force_refresh=(attempt == 1))
+        for attempt in range(self.max_attempts):
+            creds = self.cache_manager.get_secret(force_refresh=False)
             conn = None
             try:
                 conn = self._open_connection(creds)
@@ -63,13 +70,28 @@ class DatabaseClient:
                         conn.rollback()
                     except Exception:
                         pass
-                if attempt == 0 and self._is_auth_error(exc):
+
+                has_more_attempts = attempt + 1 < self.max_attempts
+                if has_more_attempts and self._is_auth_error(exc):
+                    delay = self.backoff_seconds * (2 ** attempt)
                     logger.warning(
-                        "MySQL error 1045 (Access denied) detected; invalidating secret cache and retrying once."
+                        "MySQL error 1045 (Access denied) on attempt %d/%d; "
+                        "invalidating secret cache, backing off %.2fs, and retrying with AWSCURRENT.",
+                        attempt + 1,
+                        self.max_attempts,
+                        delay,
                     )
+                    if delay > 0:
+                        self._sleep(delay)
                     self.cache_manager.invalidate()
                     last_error = exc
                     continue
+
+                if self._is_auth_error(exc):
+                    logger.error(
+                        "MySQL error 1045 persisted after %d attempts; aborting.",
+                        self.max_attempts,
+                    )
                 raise
             finally:
                 if conn is not None:

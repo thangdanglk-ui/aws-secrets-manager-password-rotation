@@ -1,4 +1,4 @@
-"""Unit tests for SecretCacheManager, rotation retry logic, and Flask CRUD API."""
+"""Unit tests for aws-secretsmanager-caching wrapper, 1045 backoff retry, and Flask CRUD."""
 
 import json
 import os
@@ -22,7 +22,16 @@ class FakeSecretsClient:
         self.passwords = list(passwords)
         self.calls = 0
 
-    def get_secret_value(self, SecretId: str):
+    def describe_secret(self, SecretId: str, **_kwargs):
+        idx = min(self.calls, len(self.passwords) - 1)
+        version_id = f"v{idx + 1}"
+        return {
+            "ARN": f"arn:aws:secretsmanager:us-east-1:123456789012:secret:{SecretId}",
+            "Name": SecretId,
+            "VersionIdsToStages": {version_id: ["AWSCURRENT"]},
+        }
+
+    def get_secret_value(self, SecretId: str, VersionId: str = "v1", VersionStage: str = "AWSCURRENT", **_kwargs):
         idx = min(self.calls, len(self.passwords) - 1)
         self.calls += 1
         payload = {
@@ -32,25 +41,28 @@ class FakeSecretsClient:
             "port": 3306,
             "dbname": "appdb",
         }
-        return {"SecretString": json.dumps(payload)}
+        return {
+            "ARN": f"arn:aws:secretsmanager:us-east-1:123456789012:secret:{SecretId}",
+            "Name": SecretId,
+            "VersionId": VersionId,
+            "VersionStages": [VersionStage],
+            "SecretString": json.dumps(payload),
+        }
 
 
 class TestSecretCacheManager(unittest.TestCase):
-    def test_cache_hit_and_ttl_expiration(self):
+    def test_uses_aws_secretsmanager_caching_and_caches_reads(self):
         fake_client = FakeSecretsClient(["pass-v1", "pass-v2"])
         cache = SecretCacheManager(secret_name="test-secret", ttl_seconds=300, secrets_client=fake_client)
 
-        with patch("secret_cache.time.monotonic", side_effect=[100.0, 200.0, 450.0, 450.0]):
-            first = cache.get_secret()
-            second = cache.get_secret()
-            third = cache.get_secret()
+        first = cache.get_secret()
+        second = cache.get_secret()
 
         self.assertEqual(first["password"], "pass-v1")
         self.assertEqual(second["password"], "pass-v1")
-        self.assertEqual(third["password"], "pass-v2")
-        self.assertEqual(fake_client.calls, 2)
-        self.assertEqual(cache.cache_hits, 1)
-        self.assertEqual(cache.cache_misses, 2)
+        self.assertEqual(fake_client.calls, 1)
+        self.assertTrue(cache.is_cache_valid())
+        self.assertEqual(cache.total_reads, 2)
 
     def test_invalidate_forces_fresh_fetch(self):
         fake_client = FakeSecretsClient(["pass-v1", "pass-v2"])
@@ -58,15 +70,15 @@ class TestSecretCacheManager(unittest.TestCase):
 
         self.assertEqual(cache.get_secret()["password"], "pass-v1")
         cache.invalidate()
-        self.assertFalse(cache.is_cache_valid())
+        self.assertTrue(cache.is_cache_valid())
         self.assertEqual(cache.get_secret()["password"], "pass-v2")
+        self.assertEqual(fake_client.calls, 2)
 
 
 class TestDatabaseClientRetry(unittest.TestCase):
-    def test_retries_once_on_mysql_1045_after_rotation(self):
+    def test_retries_with_backoff_on_mysql_1045_after_rotation(self):
         fake_client = FakeSecretsClient(["old-pass", "rotated-pass"])
         cache = SecretCacheManager(secret_name="test-secret", ttl_seconds=300, secrets_client=fake_client)
-        # Pre-warm cache with old password
         self.assertEqual(cache.get_secret()["password"], "old-pass")
 
         mock_conn = MagicMock()
@@ -82,26 +94,43 @@ class TestDatabaseClientRetry(unittest.TestCase):
                 raise pymysql.err.OperationalError(1045, "Access denied for user 'admin'")
             return mock_conn
 
-        db = DatabaseClient(cache_manager=cache, connector=fake_connector)
+        sleep_calls = []
+        db = DatabaseClient(
+            cache_manager=cache,
+            connector=fake_connector,
+            max_attempts=2,
+            backoff_seconds=0.5,
+            sleep_fn=sleep_calls.append,
+        )
         res = db.health_check()
 
         self.assertEqual(res["ok"], 1)
         self.assertEqual(seen_passwords, ["old-pass", "rotated-pass"])
         self.assertEqual(cache.refreshes, 1)
+        self.assertEqual(sleep_calls, [0.5])
         mock_conn.commit.assert_called_once()
         mock_conn.close.assert_called_once()
 
     def test_does_not_loop_infinitely_if_1045_persists(self):
-        fake_client = FakeSecretsClient(["bad-1", "bad-2"])
+        fake_client = FakeSecretsClient(["bad-1", "bad-2", "bad-3"])
         cache = SecretCacheManager(secret_name="test-secret", ttl_seconds=300, secrets_client=fake_client)
 
         def always_fail_connector(**_kwargs):
             raise pymysql.err.OperationalError(1045, "Access denied")
 
-        db = DatabaseClient(cache_manager=cache, connector=always_fail_connector)
+        sleep_calls = []
+        db = DatabaseClient(
+            cache_manager=cache,
+            connector=always_fail_connector,
+            max_attempts=3,
+            backoff_seconds=0.25,
+            sleep_fn=sleep_calls.append,
+        )
         with self.assertRaises(pymysql.err.OperationalError):
             db.health_check()
-        self.assertEqual(fake_client.calls, 2)
+
+        self.assertEqual(fake_client.calls, 3)
+        self.assertEqual(sleep_calls, [0.25, 0.5])
 
 
 class TestFlaskEndpoints(unittest.TestCase):

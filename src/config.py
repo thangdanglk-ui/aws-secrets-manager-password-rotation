@@ -12,5 +12,7 @@ class Config:
     DB_DEFAULT_PORT: int = int(os.getenv("DB_DEFAULT_PORT", "3306"))
     DB_DEFAULT_NAME: str = os.getenv("DB_DEFAULT_NAME", "appdb")
     DB_CONNECT_TIMEOUT: int = int(os.getenv("DB_CONNECT_TIMEOUT", "5"))
+    DB_RETRY_MAX_ATTEMPTS: int = int(os.getenv("DB_RETRY_MAX_ATTEMPTS", "2"))
+    DB_RETRY_BACKOFF_SECONDS: float = float(os.getenv("DB_RETRY_BACKOFF_SECONDS", "0.5"))
     APP_HOST: str = os.getenv("APP_HOST", "0.0.0.0")
     APP_PORT: int = int(os.getenv("APP_PORT", "8080"))

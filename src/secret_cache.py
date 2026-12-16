@@ -1,4 +1,4 @@
-"""Thread-safe secret caching client wrapper for AWS Secrets Manager."""
+"""Secret caching wrapper built on aws-secretsmanager-caching."""
 
 import json
 import logging
@@ -7,6 +7,7 @@ import time
 from typing import Any, Dict, Optional
 
 import boto3
+from aws_secretsmanager_caching import SecretCache, SecretCacheConfig
 
 from config import Config
 
@@ -14,7 +15,7 @@ logger = logging.getLogger(__name__)
 
 
 class SecretCacheManager:
-    """Caches database credentials in memory with TTL and rotation invalidation."""
+    """Reads database credentials via aws-secretsmanager-caching with rotation invalidation."""
 
     def __init__(
         self,
@@ -28,65 +29,71 @@ class SecretCacheManager:
         self.ttl_seconds = ttl_seconds
         self._client = secrets_client
         self._lock = threading.RLock()
-        self._cached_secret: Optional[Dict[str, Any]] = None
-        self._expires_at: float = 0.0
+        self._cache: Optional[SecretCache] = None
+        self._has_cached: bool = False
         self._last_fetched_at: Optional[float] = None
-        self.cache_hits: int = 0
-        self.cache_misses: int = 0
+        self.total_reads: int = 0
         self.refreshes: int = 0
 
-    def _get_client(self) -> Any:
-        if self._client is None:
-            # Uses EC2 LabInstanceProfile via IMDSv2 when running on AWS EC2.
-            self._client = boto3.client("secretsmanager", region_name=self.region_name)
-        return self._client
+    def _get_cache(self) -> SecretCache:
+        if self._cache is None:
+            if self._client is None:
+                # Uses EC2 LabInstanceProfile via IMDSv2 when running on AWS EC2.
+                self._client = boto3.client("secretsmanager", region_name=self.region_name)
+            cache_config = SecretCacheConfig(
+                secret_refresh_interval=self.ttl_seconds,
+                default_version_stage="AWSCURRENT",
+            )
+            self._cache = SecretCache(config=cache_config, client=self._client)
+        return self._cache
 
     def is_cache_valid(self) -> bool:
-        """Return True if a cached secret exists and has not expired."""
+        """Return True if a secret has been loaded into the cache and not invalidated."""
         with self._lock:
-            return self._cached_secret is not None and time.monotonic() < self._expires_at
+            return self._has_cached
 
     def get_secret(self, force_refresh: bool = False) -> Dict[str, Any]:
-        """Return parsed secret dict from cache or fetch AWSCURRENT from Secrets Manager."""
+        """Return parsed secret dict from aws-secretsmanager-caching (or refresh AWSCURRENT)."""
         with self._lock:
-            if not force_refresh and self._cached_secret is not None and time.monotonic() < self._expires_at:
-                self.cache_hits += 1
-                return dict(self._cached_secret)
+            cache = self._get_cache()
+            self.total_reads += 1
 
-            self.cache_misses += 1
             if force_refresh:
                 self.refreshes += 1
+                logger.info(
+                    "Forcing refresh of secret '%s' via aws-secretsmanager-caching",
+                    self.secret_name,
+                )
+                cache.refresh_secret_now(self.secret_name)
 
-            logger.info("Fetching secret '%s' from AWS Secrets Manager (region=%s)", self.secret_name, self.region_name)
-            response = self._get_client().get_secret_value(SecretId=self.secret_name)
-            secret_string = response.get("SecretString")
+            secret_string = cache.get_secret_string(self.secret_name)
             if not secret_string:
                 raise ValueError(f"Secret '{self.secret_name}' has empty SecretString")
 
-            parsed = json.loads(secret_string)
-            now = time.monotonic()
-            self._cached_secret = parsed
-            self._expires_at = now + self.ttl_seconds
+            self._has_cached = True
             self._last_fetched_at = time.time()
-            return dict(parsed)
+            return dict(json.loads(secret_string))
 
     def invalidate(self) -> None:
-        """Clear the cached secret so the next read fetches AWSCURRENT."""
+        """Invalidate and immediately refresh the cached secret to fetch AWSCURRENT."""
         with self._lock:
             logger.info("Invalidating cached secret '%s'", self.secret_name)
-            self._cached_secret = None
-            self._expires_at = 0.0
+            self._has_cached = False
+            if self._cache is not None:
+                self._cache.refresh_secret_now(self.secret_name)
+                self._has_cached = True
+                self._last_fetched_at = time.time()
+                self.refreshes += 1
 
     def get_stats(self) -> Dict[str, Any]:
-        """Return non-sensitive cache metadata and hit/miss counters."""
+        """Return non-sensitive cache metadata and counters."""
         with self._lock:
             return {
                 "secret_name": self.secret_name,
                 "region_name": self.region_name,
                 "ttl_seconds": self.ttl_seconds,
-                "cache_valid": self.is_cache_valid(),
-                "cache_hits": self.cache_hits,
-                "cache_misses": self.cache_misses,
+                "cache_valid": self._has_cached,
+                "total_reads": self.total_reads,
                 "refreshes": self.refreshes,
                 "last_fetched_at": self._last_fetched_at,
             }
