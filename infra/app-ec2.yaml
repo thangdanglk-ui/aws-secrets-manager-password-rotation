@@ -1,0 +1,159 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  AWS CloudFormation Template - Week 2 (Member 1):
+  EC2 application server (t3.micro) in the existing public subnet,
+  using the Learner Lab instance profile. Project: Automated Database
+  Password Rotation with Secrets Manager. Student: Tran Dang Thang (24110333).
+
+Parameters:
+  ProjectName:
+    Type: String
+    Default: PasswordRotation
+    Description: Project tag name
+
+  OwnerName:
+    Type: String
+    Default: TranDangThang-24110333
+    Description: Owner tag name
+
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+    Description: "VPC ID from the Week 1 foundation stack (Output VpcId)"
+
+  PublicSubnetId:
+    Type: AWS::EC2::Subnet::Id
+    Description: "Public subnet ID from the Week 1 stack (Output PublicSubnetId)"
+
+  KeyName:
+    Type: AWS::EC2::KeyPair::KeyName
+    Default: vockey
+    Description: Key pair used to SSH into EC2 (Learner Lab provides "vockey")
+
+  InstanceType:
+    Type: String
+    Default: t3.micro
+    AllowedValues:
+      - t3.micro
+      - t3.small
+    Description: EC2 instance type (Learner Lab budget friendly)
+
+  InstanceProfileName:
+    Type: String
+    Default: LabInstanceProfile
+    Description: Existing instance profile provided by AWS Academy Learner Lab
+
+  SshAllowedCidr:
+    Type: String
+    Default: 0.0.0.0/0
+    MinLength: 9
+    Description: >
+      CIDR allowed to SSH (port 22). For safety, replace 0.0.0.0/0 with
+      your public IP in /32 form (for example 203.0.113.10/32).
+
+  LatestAmiId:
+    Type: 'AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>'
+    Default: '/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64'
+    Description: Latest Amazon Linux 2023 AMI resolved automatically
+
+Resources:
+  AppSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: SSH access and outbound traffic for the application EC2 instance
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 22
+          ToPort: 22
+          CidrIp: !Ref SshAllowedCidr
+          Description: SSH access for the project team
+      SecurityGroupEgress:
+        - IpProtocol: '-1'
+          CidrIp: 0.0.0.0/0
+          Description: Allow package installation and AWS API calls
+      Tags:
+        - Key: Name
+          Value: sg-ec2-app-password-rotation
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Owner
+          Value: !Ref OwnerName
+        - Key: Environment
+          Value: Dev
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  AppInstance:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref LatestAmiId
+      InstanceType: !Ref InstanceType
+      KeyName: !Ref KeyName
+      IamInstanceProfile: !Ref InstanceProfileName
+      SubnetId: !Ref PublicSubnetId
+      SecurityGroupIds:
+        - !Ref AppSecurityGroup
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs:
+            VolumeType: gp3
+            VolumeSize: 8
+            DeleteOnTermination: true
+      Tags:
+        - Key: Name
+          Value: ec2-app-password-rotation
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Owner
+          Value: !Ref OwnerName
+        - Key: Environment
+          Value: Dev
+        - Key: ManagedBy
+          Value: CloudFormation
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          set -euxo pipefail
+
+          # Base tools for the application (Week 2) and MySQL client
+          dnf update -y
+          dnf install -y python3 python3-pip mariadb105
+
+          python3 -m pip install --upgrade pip
+          python3 -m pip install boto3 aws-secretsmanager-caching pymysql
+
+          # Working directory for the application source code
+          mkdir -p /home/ec2-user/app
+          chown -R ec2-user:ec2-user /home/ec2-user/app
+
+          cat > /etc/motd <<'EOF'
+          ============================================================
+          EC2 for Automated Database Password Rotation (Week 2)
+          - Code directory : /home/ec2-user/app
+          - Run: python3 app.py
+          ============================================================
+          EOF
+
+          echo "User data finished at $(date -u)" > /home/ec2-user/setup.log
+          chown ec2-user:ec2-user /home/ec2-user/setup.log
+
+Outputs:
+  InstanceId:
+    Description: EC2 instance ID
+    Value: !Ref AppInstance
+
+  PublicIp:
+    Description: Public IP address of the EC2 instance
+    Value: !GetAtt AppInstance.PublicIp
+
+  PublicDnsName:
+    Description: Public DNS name of the EC2 instance
+    Value: !GetAtt AppInstance.PublicDnsName
+
+  AppSecurityGroupId:
+    Description: Security group attached to the application instance
+    Value: !Ref AppSecurityGroup
+
+  SshCommand:
+    Description: SSH command template (replace the key path if needed)
+    Value: !Sub 'ssh -i vockey.pem ec2-user@${AppInstance.PublicDnsName}'
