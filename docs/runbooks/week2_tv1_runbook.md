@@ -128,17 +128,20 @@ Mã nguồn đã có: `lambda/rotation/lambda_function.py` (4 bước `createSec
 | `1045 Access denied` ở `setSecret` | Mật khẩu `AWSCURRENT` cũ không còn đúng hoặc username sai | Kiểm tra username trong secret; Lambda đã tự fallback sang `AWSPENDING` |
 | `cryptography is required for sha256_password / caching_sha2_password` | User RDS dùng `caching_sha2_password` | Chạy lại `build_lambda.ps1` (tải wheel `cryptography`), upload zip mới |
 | Không SSH được EC2 | `SshAllowedCidr` chưa đúng IP | Sửa parameter stack `pwrot-app-ec2` hoặc dùng EC2 Instance Connect/SSM |
+| EC2 Instance Connect báo `Error establishing SSH connection` | Security Group chỉ mở port 22 từ IP cá nhân, trong khi EIC kết nối từ dải IP của AWS | Dùng **SSM Session Manager** (agent có sẵn nhờ `LabInstanceProfile`) hoặc thêm ingress `18.206.107.24/29` (dải EIC us-east-1) |
+| `ModuleNotFoundError: No module named 'boto3'` trên EC2 | Python hệ thống AL2023 chưa có thư viện, pip cũ không hỗ trợ `--break-system-packages` | Tạo venv: `python3 -m venv /tmp/venv && /tmp/venv/bin/pip install boto3 aws-secretsmanager-caching pymysql` rồi chạy `/tmp/venv/bin/python scripts/verify_rotation.py` |
 
 ---
 
 ## 8. Checklist minh chứng & bàn giao TV2
-- [ ] `evidence/w2/ec2_running.png`
-- [ ] `evidence/w2/w2_infra_check.png`, `w2_secret_kms.png`
-- [ ] `evidence/w2/vpc_endpoint.png`
-- [ ] `evidence/w2/rotation_lambda_config.png`
-- [ ] `evidence/w2/rotation_success.png`, `secret_versions.png`, `lambda_logs.png`
-- [ ] Gửi TV2: EC2 Public IP/DNS + hướng dẫn SSH, RDS endpoint/port, tên secret, VPC/SG.
-- [ ] Commit đã đẩy lên nhánh `Thang_W2`; cuối tuần gộp vào `main` và ghi worklog Tuần 2.
+- [x] `evidence/w2/ec2_running.png`, `ec2_outputs.png`
+- [x] `evidence/w2/w2_stack_outputs.png`, `w2_stack_outputs_2.png`
+- [x] `evidence/w2/vpc_endpoint.png`, `w2_rotation_network_outputs.png`
+- [x] `evidence/w2/rotation_lambda_code.png`, `rotation_lambda_config.png`, `rotation_lambda_vpc.png`
+- [x] `evidence/w2/rotation_schedule.png`, `secret_versions.png`, `lambda_logs_1.png`, `lambda_logs_2.png`
+- [x] `evidence/w2/crud_1045.png` (CRUD + lỗi 1045 với mật khẩu mới)
+- [x] Gửi TV2: EC2 Public IP/DNS + hướng dẫn SSM, RDS endpoint/port, tên secret, VPC/SG.
+- [x] Commit đã đẩy lên nhánh `Thang_W2`; cuối tuần gộp vào `main` và ghi worklog Tuần 2.
 
 ## 9. Đối chiếu giờ làm việc Tuần 2 (dự kiến 9.5 giờ)
 | Đầu việc | Giờ |

@@ -48,9 +48,11 @@ aws-secrets-manager-password-rotation/
 │   ├── runbooks/
 │   │   └── week2_tv1_runbook.md           # Hướng dẫn triển khai Tuần 2 (EC2, Lambda rotation)
 │   └── worklogs/
-│       └── worklog_week_1.md              # Worklog Tuần 1 (TV1: 10.5h; TV2: 8.5h)
+│       ├── worklog_week_1.md              # Worklog Tuần 1 (TV1: 10.5h; TV2: 8.5h)
+│       └── worklog_week_2.md              # Worklog Tuần 2 (TV1: 9.5h; TV2 cập nhật)
 ├── evidence/
-│   └── w1/                                # Ảnh chụp màn hình minh chứng Tuần 1
+│   ├── w1/                                # Ảnh chụp màn hình minh chứng Tuần 1
+│   └── w2/                                # Ảnh minh chứng Tuần 2 (EC2, VPC Endpoint, Lambda, rotation, CRUD/1045)
 ├── infra/
 │   ├── vpc-rds-foundation.yaml            # Template CloudFormation dựng hạ tầng (Tuần 1)
 │   ├── app-ec2.yaml                       # EC2 ứng dụng t3.micro + LabInstanceProfile (Tuần 2)
@@ -62,6 +64,8 @@ aws-secrets-manager-password-rotation/
 │       ├── requirements.txt               # PyMySQL
 │       ├── build_lambda.ps1               # Đóng gói dist/rotation_lambda.zip
 │       └── README.md
+├── scripts/
+│   └── verify_rotation.py                  # Kiểm thử CRUD + lỗi 1045 với mật khẩu mới (chạy trên EC2)
 ├── src/                                   # Khung thư mục mã nguồn ứng dụng (tuần 2)
 ├── .gitignore
 └── README.md
