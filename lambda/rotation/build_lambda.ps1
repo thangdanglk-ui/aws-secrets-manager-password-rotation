@@ -9,7 +9,11 @@ $packageDir = Join-Path $root 'build'
 $distDir = Join-Path $root 'dist'
 $zipPath = Join-Path $distDir 'rotation_lambda.zip'
 
-if (Test-Path $packageDir) { Remove-Item $packageDir -Recurse -Force }
+if (Test-Path $packageDir) {
+    # pip marks some files read-only; clear attributes before deleting
+    Get-ChildItem $packageDir -Recurse -Force | ForEach-Object { $_.Attributes = 'Normal' }
+    Remove-Item $packageDir -Recurse -Force
+}
 New-Item -ItemType Directory -Force -Path $packageDir, $distDir | Out-Null
 
 # 1. Pure-Python dependency (PyMySQL)
@@ -19,7 +23,8 @@ python -m pip install --no-compile --target $packageDir -r (Join-Path $root 'req
 #    Not needed when the RDS user uses mysql_native_password, but harmless to include.
 try {
     python -m pip install --no-compile --target $packageDir `
-        --platform manylinux_2_28_x86_64 --python-version 3.12 --implementation cp `
+        --platform manylinux_2_28_x86_64 --platform manylinux2014_x86_64 --platform manylinux_2_17_x86_64 `
+        --python-version 3.12 --implementation cp `
         --only-binary=:all: cryptography
 } catch {
     Write-Warning 'Could not download the Linux cryptography wheel. If RDS uses caching_sha2_password, see README.md troubleshooting.'
