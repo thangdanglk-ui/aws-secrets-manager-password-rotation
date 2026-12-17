@@ -9,9 +9,9 @@
 ## 0. Chuẩn bị
 - [ ] Bật **Learner Lab → Start Lab**, đợi biểu tượng AWS chuyển xanh; xác nhận **Account ID `0438-4072-4239`**, **Region `us-east-1`**.
 - [ ] Mở sẵn CloudShell hoặc AWS Console tab EC2 / RDS / Secrets Manager / Lambda / S3.
-- [ ] Lấy Outputs của stack Tuần 1 (`aws-secrets-manager-password-rotation`):
+- [ ] Lấy Outputs của stack Tuần 1 (`stack-password-rotation-w1`):
   `VpcId`, `PublicSubnetId`, `RdsEndpoint`, `RdsPort`, `SecretArn`.
-  Nếu stack chưa có `PrivateSubnet1Id`, `PrivateSubnet2Id`, `RdsSecurityGroupId`: cập nhật stack Tuần 1 bằng template `infra/vpc-rds-foundation.yaml` mới (chỉ thêm Outputs, không thay đổi tài nguyên).
+  Nếu stack chưa có `PrivateSubnet1Id`, `PrivateSubnet2Id`, `RdsSecurityGroupId`: vào **CloudFormation → stack `stack-password-rotation-w1` → Update stack → Make a direct update → Replace existing template → Upload a template file** → chọn `infra/vpc-rds-foundation.yaml` → Next. Ở bước Parameters giữ nguyên toàn bộ giá trị cũ (với `DbMasterPassword` chọn **Use existing value**, tuyệt đối không nhập mật khẩu mới) → Next → Update stack. Việc này chỉ thêm Outputs, không thay đổi tài nguyên.
 - [ ] Quy tắc vàng: **không chụp/không lưu mật khẩu, không gửi Access Key**; ảnh minh chứng phải **full-screen, không cắt**, thấy Account ID, Region, ngày/giờ máy.
 
 ---

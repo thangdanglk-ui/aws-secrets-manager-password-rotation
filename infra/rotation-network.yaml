@@ -134,5 +134,5 @@ Outputs:
     Value: !Ref SecretsManagerEndpoint
 
   SecretsManagerEndpointDns:
-    Description: DNS name of the Secrets Manager VPC endpoint
-    Value: !GetAtt SecretsManagerEndpoint.DnsEntries
+    Description: First DNS name of the Secrets Manager VPC endpoint
+    Value: !Select [0, !GetAtt SecretsManagerEndpoint.DnsEntries]
