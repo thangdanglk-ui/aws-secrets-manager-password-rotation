@@ -17,6 +17,10 @@ credentials
 .env
 *.log
 
+# Lambda build output (not committed)
+lambda/rotation/build/
+lambda/rotation/dist/
+
 # OS & IDE
 .DS_Store
 Thumbs.db
