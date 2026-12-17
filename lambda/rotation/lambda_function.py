@@ -65,9 +65,21 @@ def connect(secret, password=None):
 def create_secret(secret_id, token):
     """Generate a new password and store it as the AWSPENDING version."""
     try:
-        secrets_client.get_secret_value(SecretId=secret_id, VersionStage="AWSPENDING")
-        logger.info("createSecret: AWSPENDING already exists, skipping")
-        return
+        existing = secrets_client.get_secret_value(SecretId=secret_id, VersionStage="AWSPENDING")
+        existing_version = existing["VersionId"]
+        if existing_version == token:
+            logger.info("createSecret: AWSPENDING already exists for this token, skipping")
+            return
+        # Stale AWSPENDING left by a previous failed rotation: drop the label so
+        # rotation can continue with the current token.
+        logger.warning(
+            "createSecret: removing stale AWSPENDING version %s", existing_version
+        )
+        secrets_client.update_secret_version_stage(
+            SecretId=secret_id,
+            VersionStage="AWSPENDING",
+            RemoveFromVersionId=existing_version,
+        )
     except secrets_client.exceptions.ResourceNotFoundException:
         pass
 
@@ -141,7 +153,7 @@ def test_secret(secret_id, token):
 
 
 def finish_secret(secret_id, token):
-    """Promote AWSPENDING to AWSCURRENT."""
+    """Promote AWSPENDING to AWSCURRENT and clear the AWSPENDING label."""
     pending_resp = secrets_client.get_secret_value(SecretId=secret_id, VersionStage="AWSPENDING")
     pending_version = pending_resp["VersionId"]
     current_resp = secrets_client.get_secret_value(SecretId=secret_id, VersionStage="AWSCURRENT")
@@ -149,15 +161,27 @@ def finish_secret(secret_id, token):
 
     if pending_version == current_version:
         logger.info("finishSecret: AWSPENDING is already AWSCURRENT")
-        return
+    else:
+        secrets_client.update_secret_version_stage(
+            SecretId=secret_id,
+            VersionStage="AWSCURRENT",
+            MoveToVersionId=pending_version,
+            RemoveFromVersionId=current_version,
+        )
+        logger.info("finishSecret: AWSCURRENT moved to the new version")
 
-    secrets_client.update_secret_version_stage(
-        SecretId=secret_id,
-        VersionStage="AWSCURRENT",
-        MoveToVersionId=pending_version,
-        RemoveFromVersionId=current_version,
-    )
-    logger.info("finishSecret: AWSCURRENT moved to the new version")
+    # Rotation is only complete when the promoted version no longer carries the
+    # AWSPENDING label; otherwise Secrets Manager keeps lastRotationDate empty
+    # and the next rotation would skip password generation.
+    try:
+        secrets_client.update_secret_version_stage(
+            SecretId=secret_id,
+            VersionStage="AWSPENDING",
+            RemoveFromVersionId=pending_version,
+        )
+        logger.info("finishSecret: AWSPENDING removed from version %s", pending_version)
+    except Exception as exc:  # noqa: BLE001 - label may already be gone
+        logger.warning("finishSecret: could not remove AWSPENDING: %s", exc)
 
 
 def lambda_handler(event, context):
