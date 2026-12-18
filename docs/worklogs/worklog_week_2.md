@@ -23,7 +23,7 @@
 
 ### 2. Nhật ký công việc Thành viên 2 (Nguyễn Công Vinh – 24110384)
 
-> **Môi trường kiểm thử riêng của TV2:** AWS Academy Learner Lab Account ID `2249-8152-2404` (Region `us-east-1`), EC2 instance `i-09f2fd4c0db03e43e` (`ec2-app-password-rotation`, gắn `LabInstanceProfile`), RDS `rds-mysql-password-rotation` và Secret `rds-db-credentials-app` — triển khai độc lập từ cùng bộ template IaC với tài khoản `0438-4072-4239` của TV1.
+> **Môi trường kiểm thử riêng:** AWS Academy Learner Lab Account ID `2249-8152-2404` (Region `us-east-1`), EC2 instance `i-09f2fd4c0db03e43e` (`ec2-app-password-rotation`, gắn `LabInstanceProfile`), RDS `rds-mysql-password-rotation` và Secret `rds-db-credentials-app` — triển khai độc lập từ cùng bộ template IaC với tài khoản `0438-4072-4239` của TV1.
 
 | Ngày làm | Nhiệm vụ cụ thể đã thực hiện | Số giờ (Hours) | Dịch vụ AWS / Tài nguyên thao tác | Minh chứng (Link Git / File) | Sự cố kỹ thuật gặp phải & Cách đã khắc phục |
 | :--- | :--- | :---: | :--- | :--- | :--- |
