@@ -1,0 +1,118 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  AWS CloudFormation Template - Week 2 (Member 1):
+  Rotation Lambda for RDS MySQL (code from S3) and the Secrets Manager
+  rotation schedule. Uses the existing LabRole from AWS Academy Learner Lab.
+  Student: Tran Dang Thang (24110333).
+
+Parameters:
+  ProjectName:
+    Type: String
+    Default: PasswordRotation
+    Description: Project tag name
+
+  OwnerName:
+    Type: String
+    Default: TranDangThang-24110333
+    Description: Owner tag name
+
+  LambdaCodeBucket:
+    Type: String
+    Description: S3 bucket (us-east-1) containing the rotation Lambda zip built by build_lambda.ps1
+
+  LambdaCodeKey:
+    Type: String
+    Default: rotation_lambda.zip
+    Description: S3 object key of the Lambda deployment package
+
+  LambdaRoleArn:
+    Type: String
+    Description: ARN of the existing Learner Lab role (LabRole)
+
+  LambdaSecurityGroupId:
+    Type: AWS::EC2::SecurityGroup::Id
+    Description: "Lambda security group from infra/rotation-network.yaml (Output LambdaSecurityGroupId)"
+
+  PrivateSubnet1Id:
+    Type: AWS::EC2::Subnet::Id
+    Description: "Private subnet us-east-1a (Output PrivateSubnet1Id of the Week 1 stack)"
+
+  PrivateSubnet2Id:
+    Type: AWS::EC2::Subnet::Id
+    Description: "Private subnet us-east-1b (Output PrivateSubnet2Id of the Week 1 stack)"
+
+  SecretId:
+    Type: String
+    Default: rds-db-credentials-app
+    Description: Name or ARN of the RDS credentials secret
+
+  RotationIntervalDays:
+    Type: Number
+    Default: 7
+    MinValue: 1
+    MaxValue: 365
+    Description: Automatic rotation interval in days
+
+  LambdaRuntime:
+    Type: String
+    Default: python3.12
+    Description: Lambda runtime (needs PyMySQL bundled in the zip)
+
+Resources:
+  RotationFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: lambda-rotation-mysql
+      Description: Rotates the RDS MySQL master password stored in Secrets Manager (4-step rotation)
+      Runtime: !Ref LambdaRuntime
+      Handler: lambda_function.lambda_handler
+      Role: !Ref LambdaRoleArn
+      Code:
+        S3Bucket: !Ref LambdaCodeBucket
+        S3Key: !Ref LambdaCodeKey
+      Timeout: 30
+      MemorySize: 128
+      VpcConfig:
+        SubnetIds:
+          - !Ref PrivateSubnet1Id
+          - !Ref PrivateSubnet2Id
+        SecurityGroupIds:
+          - !Ref LambdaSecurityGroupId
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Owner
+          Value: !Ref OwnerName
+        - Key: Environment
+          Value: Dev
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  AllowSecretsManagerInvoke:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref RotationFunction
+      Action: lambda:InvokeFunction
+      Principal: secretsmanager.amazonaws.com
+
+  RotationSchedule:
+    Type: AWS::SecretsManager::RotationSchedule
+    DependsOn: AllowSecretsManagerInvoke
+    Properties:
+      SecretId: !Ref SecretId
+      RotationLambdaARN: !GetAtt RotationFunction.Arn
+      RotationRules:
+        AutomaticallyAfterDays: !Ref RotationIntervalDays
+
+Outputs:
+  RotationFunctionName:
+    Description: Name of the rotation Lambda
+    Value: !Ref RotationFunction
+
+  RotationFunctionArn:
+    Description: ARN of the rotation Lambda
+    Value: !GetAtt RotationFunction.Arn
+
+  SecretId:
+    Description: Secret configured with automatic rotation
+    Value: !Ref SecretId

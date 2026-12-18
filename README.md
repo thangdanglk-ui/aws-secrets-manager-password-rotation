@@ -45,13 +45,28 @@ aws-secrets-manager-password-rotation/
 │   │   └── architecture_diagram_v1.png    # Hình ảnh sơ đồ kiến trúc v1
 │   ├── research/
 │   │   └── secret_caching_and_labrole.md  # Nghiên cứu Secret Caching & quy chuẩn LabRole
+│   ├── runbooks/
+│   │   └── week2_tv1_runbook.md           # Hướng dẫn triển khai Tuần 2 (EC2, Lambda rotation)
 │   └── worklogs/
-│       └── worklog_week_1.md              # Worklog Tuần 1 (TV1: 10.5h; TV2: 8.5h)
+│       ├── worklog_week_1.md              # Worklog Tuần 1 (TV1: 10.5h; TV2: 8.5h)
+│       └── worklog_week_2.md              # Worklog Tuần 2 (TV1: 9.5h; TV2 cập nhật)
 ├── evidence/
-│   └── w1/                                # Ảnh chụp màn hình minh chứng Tuần 1
+│   ├── w1/                                # Ảnh chụp màn hình minh chứng Tuần 1
+│   └── w2/                                # Ảnh minh chứng Tuần 2 (EC2, VPC Endpoint, Lambda, rotation, CRUD/1045)
 ├── infra/
-│   └── vpc-rds-foundation.yaml            # Template CloudFormation dựng hạ tầng
-├── src/                                   # Khung thư mục mã nguồn ứng dụng (triển khai từ Tuần 2)
+│   ├── vpc-rds-foundation.yaml            # Template CloudFormation dựng hạ tầng (Tuần 1)
+│   ├── app-ec2.yaml                       # EC2 ứng dụng t3.micro + LabInstanceProfile (Tuần 2)
+│   ├── rotation-network.yaml              # SG + VPC Interface Endpoint cho Secrets Manager (Tuần 2)
+│   └── rotation-lambda.yaml               # Lambda rotation + RotationSchedule (Tuần 2)
+├── lambda/
+│   └── rotation/
+│       ├── lambda_function.py             # Lambda xoay vòng mật khẩu RDS MySQL (4 bước)
+│       ├── requirements.txt               # PyMySQL
+│       ├── build_lambda.ps1               # Đóng gói dist/rotation_lambda.zip
+│       └── README.md
+├── scripts/
+│   └── verify_rotation.py                  # Kiểm thử CRUD + lỗi 1045 với mật khẩu mới (chạy trên EC2)
+├── src/                                   # Khung thư mục mã nguồn ứng dụng (tuần 2)
 ├── .gitignore
 └── README.md
 ```
@@ -70,6 +85,14 @@ Lưu ý: thư mục `src/` đã có khung (`.gitkeep`); mã nguồn ứng dụng
 5. Điền tham số cấu hình: username (mặc định `admin`), mật khẩu khởi tạo RDS (8–32 ký tự, không dùng `/`, `@`, `"` và khoảng trắng — template không lưu mật khẩu mặc định) và tên database (mặc định `appdb`), sau đó bấm **Submit**.
 6. Chờ khoảng 5 - 15 phút để CloudFormation hoàn tất khởi tạo mạng VPC, Subnets, Security Group, RDS MySQL và Secret trong Secrets Manager.
 
+### Triển khai hạ tầng Tuần 2 (EC2 + Lambda Rotation):
+Chi tiết từng bước xem tại [`docs/runbooks/week2_tv1_runbook.md`](docs/runbooks/week2_tv1_runbook.md). Thứ tự thực hiện:
+1. Cập nhật stack Tuần 1 bằng `infra/vpc-rds-foundation.yaml` mới (chỉ thêm Outputs `PrivateSubnet1Id`, `PrivateSubnet2Id`, `RdsSecurityGroupId`).
+2. Deploy `infra/app-ec2.yaml` (stack `pwrot-app-ec2`) — EC2 `t3.micro` ở Public Subnet, dùng `LabInstanceProfile`.
+3. Deploy `infra/rotation-network.yaml` (stack `pwrot-rotation-network`) — Security Group cho Lambda và VPC Interface Endpoint `secretsmanager`.
+4. Chạy `lambda/rotation/build_lambda.ps1` để tạo `dist/rotation_lambda.zip`, tạo Lambda `lambda-rotation-mysql` (Python 3.12, `LabRole`, VPC private subnets) rồi upload zip.
+5. Bật rotation 7 ngày cho secret `rds-db-credentials-app` và bấm **Rotate secret immediately** để kiểm thử.
+
 ### Dọn dẹp / Tắt tài nguyên bảo vệ Budget (Cleanup):
-* **Sau mỗi buổi thực hành**: Truy cập AWS RDS Console, chọn database `rds-mysql-password-rotation` -> chọn **Actions** -> **Stop temporarily** (và Stop EC2 nếu đang chạy) để dừng tính phí máy chủ.
-* **Xóa hoàn toàn khi kết thúc đồ án**: Vào AWS CloudFormation Console -> Chọn stack `stack-password-rotation-w1` -> Bấm **Delete** để giải phóng toàn bộ tài nguyên, đảm bảo an toàn tuyệt đối cho ngân sách $100.
+* **Sau mỗi buổi thực hành**: Truy cập AWS RDS Console, chọn database `rds-mysql-password-rotation` -> chọn **Actions** -> **Stop temporarily** (và Stop EC2 `ec2-app-password-rotation` nếu đang chạy) để dừng tính phí máy chủ.
+* **Xóa hoàn toàn khi kết thúc đồ án**: Vào AWS CloudFormation Console -> Chọn các stack `pwrot-rotation-network`, `pwrot-app-ec2`, stack Tuần 1 -> Bấm **Delete** để giải phóng toàn bộ tài nguyên, đảm bảo an toàn tuyệt đối cho ngân sách $100.

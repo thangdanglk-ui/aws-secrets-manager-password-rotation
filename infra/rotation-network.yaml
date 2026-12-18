@@ -1,0 +1,138 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  AWS CloudFormation Template - Week 2 (Member 1):
+  Security groups for the rotation Lambda and a VPC Interface Endpoint
+  for AWS Secrets Manager so the Lambda can call the API from private
+  subnets without NAT. Project: Automated Database Password Rotation
+  with Secrets Manager. Student: Tran Dang Thang (24110333).
+
+Parameters:
+  ProjectName:
+    Type: String
+    Default: PasswordRotation
+    Description: Project tag name
+
+  OwnerName:
+    Type: String
+    Default: TranDangThang-24110333
+    Description: Owner tag name
+
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+    Description: "VPC ID from the Week 1 stack (Output VpcId)"
+
+  VpcCidr:
+    Type: String
+    Default: 10.0.0.0/16
+    Description: CIDR block of the project VPC
+
+  PrivateSubnet1Id:
+    Type: AWS::EC2::Subnet::Id
+    Description: "Private subnet in us-east-1a from the Week 1 stack (Output PrivateSubnet1Id)"
+
+  PrivateSubnet2Id:
+    Type: AWS::EC2::Subnet::Id
+    Description: "Private subnet in us-east-1b from the Week 1 stack (Output PrivateSubnet2Id)"
+
+Resources:
+  LambdaSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Rotation Lambda - MySQL to RDS, HTTPS to Secrets Manager endpoint, DNS to VPC resolver
+      VpcId: !Ref VpcId
+      SecurityGroupEgress:
+        - IpProtocol: tcp
+          FromPort: 3306
+          ToPort: 3306
+          CidrIp: !Ref VpcCidr
+          Description: MySQL to RDS in private subnets
+        - IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          CidrIp: !Ref VpcCidr
+          Description: HTTPS to Secrets Manager interface endpoint
+        - IpProtocol: udp
+          FromPort: 53
+          ToPort: 53
+          CidrIp: !Ref VpcCidr
+          Description: DNS to VPC resolver
+        - IpProtocol: tcp
+          FromPort: 53
+          ToPort: 53
+          CidrIp: !Ref VpcCidr
+          Description: DNS to VPC resolver
+      Tags:
+        - Key: Name
+          Value: sg-lambda-rotation
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Owner
+          Value: !Ref OwnerName
+        - Key: Environment
+          Value: Dev
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  SecretsEndpointSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Allow HTTPS from rotation Lambda to the Secrets Manager VPC endpoint
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          CidrIp: !Ref VpcCidr
+          Description: HTTPS from resources inside the project VPC
+      Tags:
+        - Key: Name
+          Value: sg-vpce-secretsmanager
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Owner
+          Value: !Ref OwnerName
+        - Key: Environment
+          Value: Dev
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  SecretsManagerEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      ServiceName: !Sub 'com.amazonaws.${AWS::Region}.secretsmanager'
+      VpcEndpointType: Interface
+      VpcId: !Ref VpcId
+      PrivateDnsEnabled: true
+      SubnetIds:
+        - !Ref PrivateSubnet1Id
+        - !Ref PrivateSubnet2Id
+      SecurityGroupIds:
+        - !Ref SecretsEndpointSecurityGroup
+      Tags:
+        - Key: Name
+          Value: vpce-secretsmanager
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Owner
+          Value: !Ref OwnerName
+        - Key: Environment
+          Value: Dev
+        - Key: ManagedBy
+          Value: CloudFormation
+
+Outputs:
+  LambdaSecurityGroupId:
+    Description: Security group to attach to the rotation Lambda
+    Value: !Ref LambdaSecurityGroup
+
+  EndpointSecurityGroupId:
+    Description: Security group attached to the Secrets Manager VPC endpoint
+    Value: !Ref SecretsEndpointSecurityGroup
+
+  SecretsManagerEndpointId:
+    Description: VPC Interface Endpoint ID for Secrets Manager
+    Value: !Ref SecretsManagerEndpoint
+
+  SecretsManagerEndpointDns:
+    Description: First DNS name of the Secrets Manager VPC endpoint
+    Value: !Select [0, !GetAtt SecretsManagerEndpoint.DnsEntries]

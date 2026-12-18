@@ -1,0 +1,3 @@
+# AWS Lambda Python 3.12 runtime already includes boto3/botocore.
+# Only the MySQL driver needs to be bundled in the deployment zip.
+pymysql==1.1.1
