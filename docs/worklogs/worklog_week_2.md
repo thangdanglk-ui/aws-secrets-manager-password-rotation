@@ -23,6 +23,8 @@
 
 ### 2. Nhật ký công việc Thành viên 2 (Nguyễn Công Vinh – 24110384)
 
+> **Môi trường kiểm thử riêng của TV2:** AWS Academy Learner Lab Account ID `2249-8152-2404` (Region `us-east-1`), EC2 instance `i-09f2fd4c0db03e43e` (`ec2-app-password-rotation`, gắn `LabInstanceProfile`), RDS `rds-mysql-password-rotation` và Secret `rds-db-credentials-app` — triển khai độc lập từ cùng bộ template IaC với tài khoản `0438-4072-4239` của TV1.
+
 | Ngày làm | Nhiệm vụ cụ thể đã thực hiện | Số giờ (Hours) | Dịch vụ AWS / Tài nguyên thao tác | Minh chứng (Link Git / File) | Sự cố kỹ thuật gặp phải & Cách đã khắc phục |
 | :--- | :--- | :---: | :--- | :--- | :--- |
 | **12/12/2026** | Viết ứng dụng Python đọc secret qua `aws-secretsmanager-caching` (`SecretCache`, `SecretCacheConfig`), kết nối Amazon RDS MySQL bằng `LabInstanceProfile` trên EC2. | **2.5** | Secrets Manager, EC2 (`LabInstanceProfile`), RDS MySQL | [9958308](https://github.com/thangdanglk-ui/aws-secrets-manager-password-rotation/commit/9958308) · [3834d42](https://github.com/thangdanglk-ui/aws-secrets-manager-password-rotation/commit/3834d42) · [src/secret_cache.py](../../src/secret_cache.py) · [src/app.py](../../src/app.py) | Ban đầu tự viết cache TTL thủ công bằng `threading.RLock`; đã nâng cấp sang dùng trực tiếp thư viện `aws-secretsmanager-caching` (`SecretCache`) theo đúng yêu cầu Tuần 2. |

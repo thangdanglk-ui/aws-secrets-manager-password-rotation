@@ -49,7 +49,7 @@ aws-secrets-manager-password-rotation/
 │   │   └── week2_tv1_runbook.md           # Hướng dẫn triển khai Tuần 2 (EC2, Lambda rotation)
 │   └── worklogs/
 │       ├── worklog_week_1.md              # Worklog Tuần 1 (TV1: 10.5h; TV2: 8.5h)
-│       └── worklog_week_2.md              # Worklog Tuần 2 (TV1: 9.5h; TV2 cập nhật)
+│       └── worklog_week_2.md              # Worklog Tuần 2 (TV1: 9.5h; TV2: 9.0h)
 ├── evidence/
 │   ├── w1/                                # Ảnh chụp màn hình minh chứng Tuần 1
 │   └── w2/                                # Ảnh minh chứng Tuần 2 (EC2, VPC Endpoint, Lambda, rotation, CRUD/1045)
@@ -66,12 +66,18 @@ aws-secrets-manager-password-rotation/
 │       └── README.md
 ├── scripts/
 │   └── verify_rotation.py                  # Kiểm thử CRUD + lỗi 1045 với mật khẩu mới (chạy trên EC2)
-├── src/                                   # Khung thư mục mã nguồn ứng dụng (tuần 2)
+├── src/
+│   ├── app.py                             # Flask API (/health, /db-check, /init-db, /items)
+│   ├── secret_cache.py                    # SecretCacheManager dùng aws-secretsmanager-caching
+│   ├── db.py                              # DatabaseClient: CRUD MySQL + xử lý lỗi 1045 & backoff retry
+│   ├── config.py                          # Cấu hình biến môi trường (AWS_REGION, SECRET_NAME, TTL, backoff)
+│   ├── requirements.txt                   # boto3, aws-secretsmanager-caching, PyMySQL, cryptography, Flask
+│   ├── test_crud_and_rotation.py          # Script chạy kiểm thử CRUD & rotation cache invalidate trên EC2
+│   ├── tests/test_app_and_caching.py      # Unit test (mock Secrets Manager & MySQL)
+│   └── README.md                          # Hướng dẫn chạy unit test & kiểm thử trên EC2
 ├── .gitignore
 └── README.md
 ```
-
-Lưu ý: thư mục `src/` đã có khung (`.gitkeep`); mã nguồn ứng dụng đọc secret có caching sẽ được bổ sung ở Tuần 2.
 
 ---
 

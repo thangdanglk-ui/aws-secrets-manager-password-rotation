@@ -1,6 +1,7 @@
 """Flask application entrypoint for AWS Secrets Manager caching & RDS CRUD."""
 
 import logging
+from typing import Optional
 
 from flask import Flask, jsonify, request
 
@@ -15,8 +16,8 @@ logging.basicConfig(
 
 
 def create_app(
-    cache_manager: SecretCacheManager | None = None,
-    db_client: DatabaseClient | None = None,
+    cache_manager: Optional[SecretCacheManager] = None,
+    db_client: Optional[DatabaseClient] = None,
 ) -> Flask:
     """Create and configure the Flask application."""
     app = Flask(__name__)
