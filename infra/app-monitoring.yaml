@@ -1,0 +1,152 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  AWS CloudFormation Template - Week 3 (Member 2):
+  Application-side CloudWatch Log Group, Metric Filters for structured MySQL 1045
+  cache-invalidation/exhaustion events, CloudWatch Alarm, and optional SNS alert topic.
+  Project: Automated Database Password Rotation with Secrets Manager.
+  Student: Nguyen Cong Vinh (MSSV: 24110384).
+
+Parameters:
+  ProjectName:
+    Type: String
+    Default: PasswordRotation
+    Description: Project tag value for cost tracking
+
+  OwnerName:
+    Type: String
+    Default: NguyenCongVinh-24110384
+    Description: Owner tag value
+
+  AppLogGroupName:
+    Type: String
+    Default: /aws/ec2/password-rotation-app
+    Description: CloudWatch Log Group receiving structured logs from the EC2 Flask application
+
+  LogRetentionDays:
+    Type: Number
+    Default: 7
+    AllowedValues: [1, 3, 5, 7, 14, 30]
+    Description: Retention period in days for application logs
+
+  MetricNamespace:
+    Type: String
+    Default: PasswordRotation/Application
+    Description: Custom CloudWatch metric namespace for application database auth events
+
+  AlarmEmail:
+    Type: String
+    Default: ''
+    Description: Optional email for SNS notifications (leave blank if SNS email is not needed in Learner Lab)
+
+Conditions:
+  HasAlarmEmail: !Not [!Equals [!Ref AlarmEmail, '']]
+
+Resources:
+  AppLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Ref AppLogGroupName
+      RetentionInDays: !Ref LogRetentionDays
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Owner
+          Value: !Ref OwnerName
+        - Key: Environment
+          Value: Dev
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  AppAlertTopic:
+    Type: AWS::SNS::Topic
+    Condition: HasAlarmEmail
+    Properties:
+      TopicName: pwrot-app-1045-alerts
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Owner
+          Value: !Ref OwnerName
+        - Key: Environment
+          Value: Dev
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  AppAlertEmailSubscription:
+    Type: AWS::SNS::Subscription
+    Condition: HasAlarmEmail
+    Properties:
+      TopicArn: !Ref AppAlertTopic
+      Protocol: email
+      Endpoint: !Ref AlarmEmail
+
+  AppMysql1045RetryMetricFilter:
+    Type: AWS::Logs::MetricFilter
+    Properties:
+      FilterName: AppMysql1045RetryFilter
+      LogGroupName: !Ref AppLogGroup
+      FilterPattern: '"APP_MYSQL_1045_RETRY"'
+      MetricTransformations:
+        - MetricNamespace: !Ref MetricNamespace
+          MetricName: AppMysql1045RetryCount
+          MetricValue: '1'
+          DefaultValue: 0
+
+  AppMysql1045ExhaustedMetricFilter:
+    Type: AWS::Logs::MetricFilter
+    Properties:
+      FilterName: AppMysql1045ExhaustedFilter
+      LogGroupName: !Ref AppLogGroup
+      FilterPattern: '"APP_MYSQL_1045_EXHAUSTED"'
+      MetricTransformations:
+        - MetricNamespace: !Ref MetricNamespace
+          MetricName: AppMysql1045ExhaustedCount
+          MetricValue: '1'
+          DefaultValue: 0
+
+  AppMysql1045ExhaustedAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: pwrot-app-mysql-1045-exhausted
+      AlarmDescription: >
+        Triggers when the EC2 Flask application exhausts all MySQL 1045 retry
+        attempts after secret cache invalidation (persistent database auth failure).
+      Namespace: !Ref MetricNamespace
+      MetricName: AppMysql1045ExhaustedCount
+      Statistic: Sum
+      Period: 60
+      EvaluationPeriods: 1
+      DatapointsToAlarm: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: !If
+        - HasAlarmEmail
+        - [!Ref AppAlertTopic]
+        - !Ref AWS::NoValue
+      OKActions: !If
+        - HasAlarmEmail
+        - [!Ref AppAlertTopic]
+        - !Ref AWS::NoValue
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Owner
+          Value: !Ref OwnerName
+        - Key: Environment
+          Value: Dev
+        - Key: ManagedBy
+          Value: CloudFormation
+
+Outputs:
+  AppLogGroupNameOut:
+    Description: CloudWatch Log Group for the EC2 Flask application
+    Value: !Ref AppLogGroup
+
+  MetricNamespaceOut:
+    Description: CloudWatch custom metric namespace for application 1045 events
+    Value: !Ref MetricNamespace
+
+  ExhaustedAlarmName:
+    Description: CloudWatch Alarm monitoring persistent MySQL 1045 errors on the app
+    Value: !Ref AppMysql1045ExhaustedAlarm

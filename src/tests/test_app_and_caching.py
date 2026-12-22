@@ -11,6 +11,7 @@ import pymysql
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from app import create_app
+from cloudwatch_logger import CloudWatchStructuredLogger
 from db import DatabaseClient
 from secret_cache import SecretCacheManager
 
@@ -233,6 +234,25 @@ class TestFlaskEndpoints(unittest.TestCase):
         self.assertEqual(body_items["status"], "error")
         self.assertIn("1045", body_items["error"])
         self.assertEqual(sleep_calls, [0.2, 0.4])
+
+
+class TestCloudWatchStructuredLogger(unittest.TestCase):
+    def test_structured_event_pushes_to_cloudwatch_without_leaking_secret(self):
+        mock_logs = MagicMock()
+        cw = CloudWatchStructuredLogger(
+            log_group="/aws/ec2/password-rotation-app",
+            log_stream="test-stream",
+            logs_client=mock_logs,
+        )
+        line = cw.emit(
+            "APP_MYSQL_1045_EXHAUSTED",
+            {"error_code": 1045, "max_attempts": 3, "secret_name": "rds-db-credentials-app"},
+        )
+        self.assertTrue(line.startswith("[APP_MYSQL_1045_EXHAUSTED] "))
+        self.assertIn('"error_code": 1045', line)
+        self.assertNotIn("password", line.lower())
+        mock_logs.create_log_stream.assert_called_once()
+        mock_logs.put_log_events.assert_called_once()
 
 
 if __name__ == "__main__":

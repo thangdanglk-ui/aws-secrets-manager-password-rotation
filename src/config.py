@@ -14,5 +14,7 @@ class Config:
     DB_CONNECT_TIMEOUT: int = int(os.getenv("DB_CONNECT_TIMEOUT", "5"))
     DB_RETRY_MAX_ATTEMPTS: int = int(os.getenv("DB_RETRY_MAX_ATTEMPTS", "2"))
     DB_RETRY_BACKOFF_SECONDS: float = float(os.getenv("DB_RETRY_BACKOFF_SECONDS", "0.5"))
+    CW_LOG_GROUP: str = os.getenv("CW_LOG_GROUP", "")
+    CW_LOG_STREAM: str = os.getenv("CW_LOG_STREAM", "ec2-flask-app")
     APP_HOST: str = os.getenv("APP_HOST", "0.0.0.0")
     APP_PORT: int = int(os.getenv("APP_PORT", "8080"))

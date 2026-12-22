@@ -7,6 +7,7 @@ from typing import Any, Callable, Dict, List, Optional, TypeVar
 import pymysql
 from pymysql.cursors import DictCursor
 
+from cloudwatch_logger import CloudWatchStructuredLogger
 from config import Config
 from secret_cache import SecretCacheManager
 
@@ -26,12 +27,14 @@ class DatabaseClient:
         max_attempts: int = Config.DB_RETRY_MAX_ATTEMPTS,
         backoff_seconds: float = Config.DB_RETRY_BACKOFF_SECONDS,
         sleep_fn: Optional[Callable[[float], None]] = None,
+        cw_logger: Optional[CloudWatchStructuredLogger] = None,
     ) -> None:
         self.cache_manager = cache_manager
         self._connector = connector or pymysql.connect
         self.max_attempts = max(1, max_attempts)
         self.backoff_seconds = max(0.0, backoff_seconds)
         self._sleep = sleep_fn or time.sleep
+        self._cw_logger = cw_logger or CloudWatchStructuredLogger()
 
     def _open_connection(self, creds: Dict[str, Any]) -> Any:
         return self._connector(
@@ -74,9 +77,20 @@ class DatabaseClient:
                 has_more_attempts = attempt + 1 < self.max_attempts
                 if has_more_attempts and self._is_auth_error(exc):
                     delay = self.backoff_seconds * (2 ** attempt)
+                    structured = self._cw_logger.emit(
+                        "APP_MYSQL_1045_RETRY",
+                        {
+                            "error_code": MYSQL_ACCESS_DENIED_ERROR,
+                            "attempt": attempt + 1,
+                            "max_attempts": self.max_attempts,
+                            "backoff_seconds": delay,
+                            "secret_name": self.cache_manager.secret_name,
+                        },
+                    )
                     logger.warning(
-                        "MySQL error 1045 (Access denied) on attempt %d/%d; "
+                        "%s | MySQL error 1045 (Access denied) on attempt %d/%d; "
                         "invalidating secret cache, backing off %.2fs, and retrying with AWSCURRENT.",
+                        structured,
                         attempt + 1,
                         self.max_attempts,
                         delay,
@@ -88,8 +102,17 @@ class DatabaseClient:
                     continue
 
                 if self._is_auth_error(exc):
+                    structured = self._cw_logger.emit(
+                        "APP_MYSQL_1045_EXHAUSTED",
+                        {
+                            "error_code": MYSQL_ACCESS_DENIED_ERROR,
+                            "max_attempts": self.max_attempts,
+                            "secret_name": self.cache_manager.secret_name,
+                        },
+                    )
                     logger.error(
-                        "MySQL error 1045 persisted after %d attempts; aborting.",
+                        "%s | MySQL error 1045 persisted after %d attempts; aborting.",
+                        structured,
                         self.max_attempts,
                     )
                 raise
