@@ -116,7 +116,7 @@ class TestDatabaseClientRetry(unittest.TestCase):
         cache = SecretCacheManager(secret_name="test-secret", ttl_seconds=300, secrets_client=fake_client)
 
         def always_fail_connector(**_kwargs):
-            raise pymysql.err.OperationalError(1045, "Access denied")
+            raise pymysql.err.OperationalError(1045, "Access denied for user 'admin'")
 
         sleep_calls = []
         db = DatabaseClient(
@@ -126,11 +126,42 @@ class TestDatabaseClientRetry(unittest.TestCase):
             backoff_seconds=0.25,
             sleep_fn=sleep_calls.append,
         )
-        with self.assertRaises(pymysql.err.OperationalError):
+        with self.assertLogs("db", level="WARNING") as captured_logs:
+            with self.assertRaises(pymysql.err.OperationalError) as ctx:
+                db.health_check()
+
+        self.assertEqual(ctx.exception.args[0], 1045)
+        self.assertIn("Access denied", str(ctx.exception))
+        self.assertEqual(fake_client.calls, 3)
+        self.assertEqual(cache.refreshes, 2)
+        self.assertEqual(sleep_calls, [0.25, 0.5])
+        self.assertTrue(
+            any("persisted after 3 attempts" in line for line in captured_logs.output),
+            f"Expected final exhaustion error log, got: {captured_logs.output}",
+        )
+
+    def test_non_1045_error_fails_fast_without_retry_or_backoff(self):
+        fake_client = FakeSecretsClient(["pass-v1", "pass-v2"])
+        cache = SecretCacheManager(secret_name="test-secret", ttl_seconds=300, secrets_client=fake_client)
+
+        def network_fail_connector(**_kwargs):
+            raise pymysql.err.OperationalError(2003, "Can't connect to MySQL server")
+
+        sleep_calls = []
+        db = DatabaseClient(
+            cache_manager=cache,
+            connector=network_fail_connector,
+            max_attempts=3,
+            backoff_seconds=0.5,
+            sleep_fn=sleep_calls.append,
+        )
+        with self.assertRaises(pymysql.err.OperationalError) as ctx:
             db.health_check()
 
-        self.assertEqual(fake_client.calls, 3)
-        self.assertEqual(sleep_calls, [0.25, 0.5])
+        self.assertEqual(ctx.exception.args[0], 2003)
+        self.assertEqual(fake_client.calls, 1)
+        self.assertEqual(cache.refreshes, 0)
+        self.assertEqual(sleep_calls, [])
 
 
 class TestFlaskEndpoints(unittest.TestCase):
@@ -169,6 +200,39 @@ class TestFlaskEndpoints(unittest.TestCase):
         r_delete = self.client.delete("/items/1")
         self.assertEqual(r_delete.status_code, 200)
         self.assertEqual(r_delete.get_json()["status"], "deleted")
+
+    def test_http_endpoints_return_500_without_hanging_when_1045_retries_exhausted(self):
+        fake_client = FakeSecretsClient(["bad-1", "bad-2", "bad-3"])
+        cache = SecretCacheManager(secret_name="test-secret", ttl_seconds=300, secrets_client=fake_client)
+        sleep_calls = []
+
+        def always_1045_connector(**_kwargs):
+            raise pymysql.err.OperationalError(1045, "Access denied for user 'admin' (exhausted)")
+
+        real_db = DatabaseClient(
+            cache_manager=cache,
+            connector=always_1045_connector,
+            max_attempts=3,
+            backoff_seconds=0.2,
+            sleep_fn=sleep_calls.append,
+        )
+        app = create_app(cache_manager=cache, db_client=real_db)
+        client = app.test_client()
+
+        resp_db = client.get("/db-check")
+        self.assertEqual(resp_db.status_code, 500)
+        body_db = resp_db.get_json()
+        self.assertEqual(body_db["status"], "error")
+        self.assertIn("1045", body_db["error"])
+        self.assertEqual(sleep_calls, [0.2, 0.4])
+
+        sleep_calls.clear()
+        resp_items = client.get("/items")
+        self.assertEqual(resp_items.status_code, 500)
+        body_items = resp_items.get_json()
+        self.assertEqual(body_items["status"], "error")
+        self.assertIn("1045", body_items["error"])
+        self.assertEqual(sleep_calls, [0.2, 0.4])
 
 
 if __name__ == "__main__":
