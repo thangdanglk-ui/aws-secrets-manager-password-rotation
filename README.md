@@ -41,23 +41,27 @@ Ghi chú: template Tuần 1 đã gắn 3 thẻ `Project`, `Owner`, `Environment`
 aws-secrets-manager-password-rotation/
 ├── docs/
 │   ├── architecture/
-│   │   ├── architecture_diagram_v1.md     # Sơ đồ kiến trúc v1 & giải trình dịch vụ
-│   │   └── architecture_diagram_v1.png    # Hình ảnh sơ đồ kiến trúc v1
+│   │   ├── architecture_diagram_v1.md     # Sơ đồ kiến trúc v1 & giải trình dịch vụ (Tuần 1)
+│   │   ├── architecture_diagram_v1.png    # Hình ảnh sơ đồ kiến trúc v1
+│   │   └── architecture_v2.md             # Thiết kế kiến trúc v2: Rotation tự động, Cache Retry & CloudWatch (Tuần 3)
 │   ├── research/
 │   │   └── secret_caching_and_labrole.md  # Nghiên cứu Secret Caching & quy chuẩn LabRole
 │   ├── runbooks/
 │   │   └── week2_tv1_runbook.md           # Hướng dẫn triển khai Tuần 2 (EC2, Lambda rotation)
 │   └── worklogs/
 │       ├── worklog_week_1.md              # Worklog Tuần 1 (TV1: 10.5h; TV2: 8.5h)
-│       └── worklog_week_2.md              # Worklog Tuần 2 (TV1: 9.5h; TV2: 9.0h)
+│       ├── worklog_week_2.md              # Worklog Tuần 2 (TV1: 9.5h; TV2: 9.0h)
+│       └── worklog_week_3.md              # Worklog Tuần 3 (TV1 & TV2)
 ├── evidence/
 │   ├── w1/                                # Ảnh chụp màn hình minh chứng Tuần 1
-│   └── w2/                                # Ảnh minh chứng Tuần 2 (EC2, VPC Endpoint, Lambda, rotation, CRUD/1045)
+│   ├── w2/                                # Ảnh minh chứng Tuần 2 (EC2, VPC Endpoint, Lambda, rotation, CRUD/1045)
+│   └── w3/                                # Ảnh minh chứng Tuần 3 (Auto rotation, CloudWatch Alarm, E2E endpoints)
 ├── infra/
 │   ├── vpc-rds-foundation.yaml            # Template CloudFormation dựng hạ tầng (Tuần 1)
 │   ├── app-ec2.yaml                       # EC2 ứng dụng t3.micro + LabInstanceProfile (Tuần 2)
 │   ├── rotation-network.yaml              # SG + VPC Interface Endpoint cho Secrets Manager (Tuần 2)
-│   └── rotation-lambda.yaml               # Lambda rotation + RotationSchedule (Tuần 2)
+│   ├── rotation-lambda.yaml               # Lambda rotation + RotationSchedule (Tuần 2)
+│   └── app-monitoring.yaml                # CloudWatch Log Group, Metric Filter & Alarm cho lỗi 1045 ứng dụng (Tuần 3)
 ├── lambda/
 │   └── rotation/
 │       ├── lambda_function.py             # Lambda xoay vòng mật khẩu RDS MySQL (4 bước)
@@ -67,14 +71,17 @@ aws-secrets-manager-password-rotation/
 ├── scripts/
 │   └── verify_rotation.py                  # Kiểm thử CRUD + lỗi 1045 với mật khẩu mới (chạy trên EC2)
 ├── src/
-│   ├── app.py                             # Flask API (/health, /db-check, /init-db, /items)
+│   ├── app.py                             # Flask API (/health, /db-check, /init-db, /cache/invalidate, /items)
 │   ├── secret_cache.py                    # SecretCacheManager dùng aws-secretsmanager-caching
-│   ├── db.py                              # DatabaseClient: CRUD MySQL + xử lý lỗi 1045 & backoff retry
-│   ├── config.py                          # Cấu hình biến môi trường (AWS_REGION, SECRET_NAME, TTL, backoff)
+│   ├── db.py                              # DatabaseClient: CRUD MySQL + xử lý lỗi 1045, backoff retry & structured log
+│   ├── cloudwatch_logger.py               # Ghi nhận sự kiện 1045 có cấu trúc lên CloudWatch Logs
+│   ├── config.py                          # Cấu hình biến môi trường (AWS_REGION, SECRET_NAME, TTL, backoff, CW_LOG_GROUP)
 │   ├── requirements.txt                   # boto3, aws-secretsmanager-caching, PyMySQL, cryptography, Flask
 │   ├── test_crud_and_rotation.py          # Script chạy kiểm thử CRUD & rotation cache invalidate trên EC2
-│   ├── tests/test_app_and_caching.py      # Unit test (mock Secrets Manager & MySQL)
-│   └── README.md                          # Hướng dẫn chạy unit test & kiểm thử trên EC2
+│   ├── tests/
+│   │   ├── test_app_and_caching.py        # Unit test caching, backoff, hết retry 1045 & CloudWatch logger
+│   │   └── test_e2e_endpoints.py          # Kiểm thử End-to-End tự động cả 5 nhóm endpoint Flask
+│   └── README.md                          # Hướng dẫn chạy unit test, E2E test & CloudWatch monitoring trên EC2
 ├── .gitignore
 └── README.md
 ```
@@ -98,6 +105,22 @@ Chi tiết từng bước xem tại [`docs/runbooks/week2_tv1_runbook.md`](docs/
 3. Deploy `infra/rotation-network.yaml` (stack `pwrot-rotation-network`) — Security Group cho Lambda và VPC Interface Endpoint `secretsmanager`.
 4. Chạy `lambda/rotation/build_lambda.ps1` để tạo `dist/rotation_lambda.zip`, tạo Lambda `lambda-rotation-mysql` (Python 3.12, `LabRole`, VPC private subnets) rồi upload zip.
 5. Bật rotation 7 ngày cho secret `rds-db-credentials-app` và bấm **Rotate secret immediately** để kiểm thử.
+
+### Kiểm thử End-to-End & Giám sát CloudWatch Tuần 3:
+1. **Triển khai giám sát ứng dụng:** Vào CloudFormation tạo stack `pwrot-app-monitoring` từ tệp `infra/app-monitoring.yaml` (tạo Log Group `/aws/ec2/password-rotation-app`, Metric Filters và Alarm `pwrot-app-mysql-1045-exhausted`).
+2. **Chạy toàn bộ Unit Test & E2E Test cục bộ (9 tests):**
+   ```bash
+   python -m unittest discover -s src/tests -v
+   ```
+3. **Chạy kiểm thử End-to-End 5 nhóm endpoint Flask trên EC2 kết nối RDS thật:**
+   ```bash
+   cd src
+   export AWS_REGION=us-east-1
+   export SECRET_NAME=rds-db-credentials-app
+   export CW_LOG_GROUP=/aws/ec2/password-rotation-app
+   python3 tests/test_e2e_endpoints.py --spawn-server
+   ```
+4. **Kiểm chứng CloudWatch Alarm cho ứng dụng:** Chạy `python3 cloudwatch_logger.py --event APP_MYSQL_1045_EXHAUSTED` trên EC2 để gửi log lỗi giả lập và kiểm tra Alarm chuyển sang `ALARM` rồi tự phục hồi về `OK`.
 
 ### Dọn dẹp / Tắt tài nguyên bảo vệ Budget (Cleanup):
 * **Sau mỗi buổi thực hành**: Truy cập AWS RDS Console, chọn database `rds-mysql-password-rotation` -> chọn **Actions** -> **Stop temporarily** (và Stop EC2 `ec2-app-password-rotation` nếu đang chạy) để dừng tính phí máy chủ.
