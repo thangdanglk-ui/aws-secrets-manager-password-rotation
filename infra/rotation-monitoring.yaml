@@ -1,0 +1,149 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  AWS CloudFormation Template - Week 3 (Member 1):
+  CloudWatch Logs Metric Filter and Alarm for errors of the RDS MySQL
+  rotation Lambda (lambda-rotation-mysql), with an optional SNS email
+  subscription for alert notifications.
+  Project: Automated Database Password Rotation with Secrets Manager.
+  Student: Tran Dang Thang (MSSV: 24110333).
+
+Parameters:
+  ProjectName:
+    Type: String
+    Default: PasswordRotation
+    Description: Project tag value for cost tracking
+
+  OwnerName:
+    Type: String
+    Default: TranDangThang-24110333
+    Description: Owner tag value
+
+  LambdaLogGroupName:
+    Type: String
+    Default: /aws/lambda/lambda-rotation-mysql
+    Description: Existing CloudWatch Log Group of the rotation Lambda
+
+  MetricNamespace:
+    Type: String
+    Default: PasswordRotation
+    Description: Custom CloudWatch metric namespace for rotation errors
+
+  ErrorMetricName:
+    Type: String
+    Default: RotationErrors
+    Description: Metric emitted when an error line appears in rotation logs
+
+  AlarmName:
+    Type: String
+    Default: pwrot-rotation-error-alarm
+    Description: CloudWatch Alarm name for rotation errors
+
+  AlarmPeriodSeconds:
+    Type: Number
+    Default: 60
+    MinValue: 10
+    Description: Period (seconds) used to aggregate the rotation error metric
+
+  AlarmEmail:
+    Type: String
+    Default: ''
+    Description: Optional email address subscribed to the SNS alert topic (leave blank to skip SNS)
+
+Conditions:
+  HasAlarmEmail: !Not [!Equals [!Ref AlarmEmail, '']]
+
+Resources:
+  RotationAlertTopic:
+    Type: AWS::SNS::Topic
+    Condition: HasAlarmEmail
+    Properties:
+      TopicName: pwrot-rotation-alerts
+      DisplayName: Password Rotation Alerts
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Owner
+          Value: !Ref OwnerName
+        - Key: Environment
+          Value: Dev
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  RotationAlertEmailSubscription:
+    Type: AWS::SNS::Subscription
+    Condition: HasAlarmEmail
+    Properties:
+      TopicArn: !Ref RotationAlertTopic
+      Protocol: email
+      Endpoint: !Ref AlarmEmail
+
+  RotationErrorMetricFilter:
+    Type: AWS::Logs::MetricFilter
+    Properties:
+      FilterName: pwrot-rotation-error-filter
+      LogGroupName: !Ref LambdaLogGroupName
+      FilterPattern: '?ERROR ?Error ?Exception ?Traceback ?"Task timed out" ?"Access denied" ?"AccessDenied" ?"not authorized"'
+      MetricTransformations:
+        - MetricNamespace: !Ref MetricNamespace
+          MetricName: !Ref ErrorMetricName
+          MetricValue: '1'
+          DefaultValue: 0
+
+  RotationErrorAlarm:
+    Type: AWS::CloudWatch::Alarm
+    DependsOn: RotationErrorMetricFilter
+    Properties:
+      AlarmName: !Ref AlarmName
+      AlarmDescription: >
+        Rotation Lambda lambda-rotation-mysql wrote at least one error line in
+        the last period (createSecret/setSecret/testSecret/finishSecret failure).
+      Namespace: !Ref MetricNamespace
+      MetricName: !Ref ErrorMetricName
+      Statistic: Sum
+      Period: !Ref AlarmPeriodSeconds
+      EvaluationPeriods: 1
+      DatapointsToAlarm: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: !If
+        - HasAlarmEmail
+        - [!Ref RotationAlertTopic]
+        - !Ref AWS::NoValue
+      OKActions: !If
+        - HasAlarmEmail
+        - [!Ref RotationAlertTopic]
+        - !Ref AWS::NoValue
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Owner
+          Value: !Ref OwnerName
+        - Key: Environment
+          Value: Dev
+        - Key: ManagedBy
+          Value: CloudFormation
+
+Outputs:
+  MonitoredLogGroupName:
+    Description: CloudWatch Log Group observed by the rotation error metric filter
+    Value: !Ref LambdaLogGroupName
+
+  RotationMetricNamespace:
+    Description: CloudWatch namespace of the rotation error metric
+    Value: !Ref MetricNamespace
+
+  RotationErrorMetricName:
+    Description: Metric produced from error lines in the rotation Lambda logs
+    Value: !Ref ErrorMetricName
+
+  RotationErrorAlarmName:
+    Description: CloudWatch Alarm that enters ALARM when rotation logs contain errors
+    Value: !Ref RotationErrorAlarm
+
+  RotationAlertTopicArn:
+    Description: SNS topic ARN used as alarm action (empty when AlarmEmail is blank)
+    Value: !If
+      - HasAlarmEmail
+      - !Ref RotationAlertTopic
+      - ''
