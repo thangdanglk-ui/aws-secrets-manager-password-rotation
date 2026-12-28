@@ -25,9 +25,23 @@
 
 ---
 
-## 2. Kết quả chạy lại Bộ Unit Test (10/10) và End-to-End 5 nhóm Endpoint (Dự kiến 29/12/2026)
+## 2. Kết quả chạy lại Bộ Unit Test (10/10) và End-to-End 5 nhóm Endpoint (Ngày 29/12/2026)
 
-> *(Sẽ cập nhật kết quả đo thực tế, thời gian chạy và link ảnh `evidence/w4/tv2_unittest_10_10.png`, `evidence/w4/tv2_e2e_final.png` trong phiên làm việc ngày 29/12/2026.)*
+* **Thời điểm thực hiện:** `02:12 – 02:14` sáng `29/12/2026` giờ VN (`2026-12-28 19:12 – 19:13 UTC`) trên EC2 `i-09f2fd4c0db03e43e` (`us-east-1`, Account `2249-8152-2404`).
+
+### 2.1. Bộ kiểm thử tự động (`python3 -m unittest discover -s src/tests -v`)
+* **Kết quả:** **`Ran 10 tests in 35.821s` – `OK`** (0 FAIL, 0 ERROR).
+* **Phạm vi đạt:** 9 ca trong `src/tests/test_app_and_caching.py` (SecretCacheManager caching & invalidate, DatabaseClient retry + exponential backoff `0.2s/0.4s`, fail-fast với lỗi ngoài `1045`, Flask HTTP `500` không treo khi hết lượt retry, CloudWatch structured logger) + 1 ca E2E in-process trong `src/tests/test_e2e_endpoints.py`.
+* **Minh chứng:** [evidence/w4/tv2_unittest_10_10.png](../evidence/w4/tv2_unittest_10_10.png)
+
+### 2.2. Kiểm thử End-to-End 5 nhóm Endpoint Flask với RDS MySQL thật (`--spawn-server`)
+* **Kết quả:** **`ALL 5 ENDPOINT GROUPS PASSED E2E VERIFICATION`** (11 bước thực thi từ `19:13:06.971 UTC` đến `19:13:10.793 UTC`, tổng thời gian ~`3.82 giây`).
+* **Thông số ghi nhận thực tế:**
+  * Credentials lấy động qua `IAM Role: LabRole` (`LabInstanceProfile`), không dùng Access Key.
+  * `POST /init-db` -> `HTTP 200` (`initialized`); `GET /db-check` -> `HTTP 200` (`ok: 1`, `mysql_version: 8.0.46-eol-2-rds.20260908`, `refreshes: 0`, `total_reads: 2`).
+  * `POST /cache/invalidate` -> `HTTP 200` (`invalidated`, `refreshes: 1`).
+  * Chu trình CRUD `/items`: `POST` rỗng -> `400 bad_request`; `POST` hợp lệ -> `201` (`id=5`, `W3-E2E-Item`); `GET /items` -> `200` (`count: 1`); `GET /items/5` -> `200`; `PUT /items/5` -> `200` (`W3-E2E-Item-Updated`); `DELETE /items/5` -> `200` (`deleted`); `GET /items/5` sau khi xóa -> `404 not_found`.
+* **Minh chứng:** [evidence/w4/tv2_e2e_final.png](../evidence/w4/tv2_e2e_final.png)
 
 ---
 
