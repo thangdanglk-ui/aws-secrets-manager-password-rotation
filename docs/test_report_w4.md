@@ -45,12 +45,35 @@
 
 ---
 
-## 3. Kiểm chứng Ứng dụng tự phục hồi sau Rotation (Dự kiến 29/12/2026)
+## 3. Kiểm chứng Ứng dụng tự phục hồi sau Rotation (Ngày 29/12/2026)
 
-> *(Sẽ cập nhật số liệu đo thực tế `refreshes: 0 -> 1`, độ trễ phục hồi, `AWSCURRENT`/`AWSPREVIOUS` mới và link ảnh `evidence/w4/tv2_app_recover_w4.png`, `evidence/w4/tv2_secret_versions_w4.png` trong phiên kiểm thử ngày 29/12/2026.)*
+* **Thời điểm thực hiện:** `02:17 – 02:22` sáng `29/12/2026` giờ VN (`2026-12-28 19:17 – 19:22 UTC`) trên EC2 `i-09f2fd4c0db03e43e` (`us-east-1`, Account `2249-8152-2404`).
+* **Cơ chế kích hoạt rotation thực tế:** Sau khi bật lại Lab/RDS/EC2, TV2 bấm **Rotate secret immediately** trên Console trong lúc vẫn còn bản `81d8a38b…` mang nhãn `AWSPENDING` (chưa hoàn tất từ kỳ trước). Secrets Manager trả thông báo *"A previous rotation isn't complete. That rotation will be reattempted."* và **tự động retry hoàn tất bản `81d8a38b…`** lúc `2026-12-28 19:18:13 UTC`:
+  * Version mới `AWSCURRENT`: `81d8a38b-901c-40c0-b442-3663d8d5df92` (`Created on: December 28, 2026 at 19:18:13 UTC`).
+  * Version cũ `AWSPREVIOUS`: `f41aef90-8d5a-44ee-992a-7b26442da83b` (`Created on: December 25, 2026 at 05:19:01 UTC`).
+  * Không còn nhãn `AWSPENDING`; lịch rotation `cron(0 5 * * ? *)` cập nhật `Next rotation date (UTC): Tue, December 29, 2026 at 23:59:59 UTC`.
+* **Số liệu đo lường phục hồi kết nối của ứng dụng (`test_crud_and_rotation.py --mode rotation`, `SECRET_CACHE_TTL_SECONDS=3600`):**
+  * **Trước rotation (`19:17:17.020 UTC`):** `Pre-rotation DB check: {'ok': 1, 'mysql_version': '8.0.46-eol-2-rds.20260908'}`; `total_reads: 1`, `refreshes: 0`.
+  * **Sau rotation (`19:18:57.084 UTC` -> `19:19:01.923 UTC`):**
+    * Request dùng mật khẩu cũ trong cache gặp đúng **1 lần lỗi `1045`** lúc `19:18:57.196 UTC`, ghi log có cấu trúc `[APP_MYSQL_1045_RETRY]` (`attempt: 1/2`, `backoff_seconds: 0.5`).
+    * Sau backoff `0.50s` (`19:18:57.697 UTC`), gọi `invalidate()` -> `refresh_secret_now()` nạp `AWSCURRENT` mới (`81d8a38b…`) và mở lại kết nối RDS thành công lúc `19:19:01.923 UTC` (`Post-rotation DB check: {'ok': 1, ...}`, `total_reads: 3`, `refreshes: 1`).
+    * **Tổng độ trễ phục hồi đo từ timestamp log:** **`4.84 giây`** (từ `19:18:57.084` đến `19:19:01.923 UTC`, gồm `0.50s` backoff và `~4.2s` làm mới `aws-secretsmanager-caching` + kết nối lại MySQL).
+* **Minh chứng:** [evidence/w4/tv2_app_recover_w4.png](../evidence/w4/tv2_app_recover_w4.png) · [evidence/w4/tv2_secret_versions_w4.png](../evidence/w4/tv2_secret_versions_w4.png) · [evidence/w4/tv2_rotation_schedule_w4.png](../evidence/w4/tv2_rotation_schedule_w4.png)
 
 ---
 
-## 4. Kiểm chứng CloudWatch Metric Filter & Alarm ứng dụng (Dự kiến 29/12/2026)
+## 4. Kiểm chứng CloudWatch Metric Filter & Alarm ứng dụng (Ngày 29/12/2026)
 
-> *(Sẽ cập nhật kết quả kiểm chứng sự kiện giả lập `[APP_MYSQL_1045_EXHAUSTED]` -> Alarm `pwrot-app-mysql-1045-exhausted` chuyển `In alarm` / History và link ảnh `evidence/w4/tv2_app_alarm_w4.png` trong phiên làm việc ngày 29/12/2026.)*
+* **Mục đích:** Kiểm chứng có chủ đích chuỗi sự kiện `Structured Log -> Metric Filter -> Custom Metric -> CloudWatch Alarm` bằng sự kiện giả lập `source: manual_alarm_verification` (không phải sự cố thật).
+* **Thao tác & Kết quả thực tế:**
+  * Chạy `python3 cloudwatch_logger.py --event APP_MYSQL_1045_EXHAUSTED` đẩy log vào Log Group `/aws/ec2/password-rotation-app` (stream `ec2-flask-app`).
+  * Metric Filter `AppMysql1045ExhaustedFilter` khớp chuỗi `"APP_MYSQL_1045_EXHAUSTED"`, tăng chỉ số `AppMysql1045ExhaustedCount` (namespace `PasswordRotation/Application`) >= 1.
+  * CloudWatch Alarm **`pwrot-app-mysql-1045-exhausted`** chuyển sang trạng thái **`In alarm`** lúc **`2026-12-28 19:20:16 UTC`** (`02:20:16` sáng `29/12` giờ VN).
+* **Minh chứng:** [evidence/w4/tv2_app_alarm_w4.png](../evidence/w4/tv2_app_alarm_w4.png)
+
+---
+
+## 5. Xác nhận dừng tạm thời tài nguyên sau phiên kiểm thử ngày 29/12/2026
+
+* Ngay sau khi hoàn tất kiểm thử (lúc `02:25` sáng `29/12/2026` giờ VN), TV2 đã dừng EC2 `i-09f2fd4c0db03e43e` (`Stopped`) và kích hoạt `Stop temporarily` cho RDS `rds-mysql-password-rotation` (`Stopping`) để tiết kiệm ngân sách Learner Lab.
+* **Minh chứng dừng tạm thời sau phiên 29/12:** [evidence/w4/tv2_ec2_stopped_29_12.png](../evidence/w4/tv2_ec2_stopped_29_12.png) · [evidence/w4/tv2_rds_stopping_29_12.png](../evidence/w4/tv2_rds_stopping_29_12.png) *(ảnh dừng chốt cuối kỳ `tv2_ec2_stopped.png` & `tv2_rds_stopped.png` sẽ chụp bổ sung sau khi quay xong Video Demo ngày 31/12)*.
