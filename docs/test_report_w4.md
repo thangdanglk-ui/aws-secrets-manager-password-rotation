@@ -51,14 +51,16 @@
 * **Cơ chế kích hoạt rotation thực tế:** Sau khi bật lại Lab/RDS/EC2, TV2 bấm **Rotate secret immediately** trên Console trong lúc vẫn còn bản `81d8a38b…` mang nhãn `AWSPENDING` (chưa hoàn tất từ kỳ trước). Secrets Manager trả thông báo *"A previous rotation isn't complete. That rotation will be reattempted."* và **tự động retry hoàn tất bản `81d8a38b…`** lúc `2026-12-28 19:18:13 UTC`:
   * Version mới `AWSCURRENT`: `81d8a38b-901c-40c0-b442-3663d8d5df92` (`Created on: December 28, 2026 at 19:18:13 UTC`).
   * Version cũ `AWSPREVIOUS`: `f41aef90-8d5a-44ee-992a-7b26442da83b` (`Created on: December 25, 2026 at 05:19:01 UTC`).
-  * Không còn nhãn `AWSPENDING`; lịch rotation `cron(0 5 * * ? *)` cập nhật `Next rotation date (UTC): Tue, December 29, 2026 at 23:59:59 UTC`.
+  * Không còn nhãn `AWSPENDING`; sau khi kiểm tra cửa sổ ngày 30/12 (xem ghi chú bên dưới), đã khôi phục lịch về **`rate(7 days)`** (`Last rotated date: Mon, Dec 28, 2026 at 19:18:14 UTC`, `Next rotation date: Tue, Jan 5, 2027 at 00:59:59 UTC`).
+  * **Xác minh CloudWatch Logs Lambda `/aws/lambda/lambda-rotation-mysql`** (`2026-12-28T19:18:13–14Z`): đủ 4 bước chuẩn (`createSecret` `654.79 ms` -> `setSecret: RDS MySQL password updated for user admin` `139.04 ms` -> `testSecret: connection with AWSPENDING succeeded` `100.16 ms` -> `finishSecret: AWSCURRENT moved & AWSPENDING removed from 81d8a38b…` `175.74 ms`; tổng thời gian Lambda ~**`1.07 giây`**).
+  * **Ghi nhận trung thực về cửa sổ `cron(0 19 29 12 ? *)` (02:00–03:00 sáng 30/12 giờ VN):** TV2 đã bật RDS `Available` và đặt `cron(0 19 29 12 ? *)` (`Duration=1h`, `RotateImmediately=False`), nhưng do `19:00 UTC 29/12` chỉ cách `LastRotatedDate` (`19:18:14 UTC 28/12`) **23 giờ 41 phút** (chưa đủ chu kỳ tối thiểu 24 giờ), AWS Secrets Manager không kích hoạt thêm kỳ rotation mới trong cửa sổ này; TV2 đã đổi lịch về lại `rate(7 days)` và dừng tài nguyên.
 * **Số liệu đo lường phục hồi kết nối của ứng dụng (`test_crud_and_rotation.py --mode rotation`, `SECRET_CACHE_TTL_SECONDS=3600`):**
   * **Trước rotation (`19:17:17.020 UTC`):** `Pre-rotation DB check: {'ok': 1, 'mysql_version': '8.0.46-eol-2-rds.20260908'}`; `total_reads: 1`, `refreshes: 0`.
   * **Sau rotation (`19:18:57.084 UTC` -> `19:19:01.923 UTC`):**
     * Request dùng mật khẩu cũ trong cache gặp đúng **1 lần lỗi `1045`** lúc `19:18:57.196 UTC`, ghi log có cấu trúc `[APP_MYSQL_1045_RETRY]` (`attempt: 1/2`, `backoff_seconds: 0.5`).
     * Sau backoff `0.50s` (`19:18:57.697 UTC`), gọi `invalidate()` -> `refresh_secret_now()` nạp `AWSCURRENT` mới (`81d8a38b…`) và mở lại kết nối RDS thành công lúc `19:19:01.923 UTC` (`Post-rotation DB check: {'ok': 1, ...}`, `total_reads: 3`, `refreshes: 1`).
     * **Tổng độ trễ phục hồi đo từ timestamp log:** **`4.84 giây`** (từ `19:18:57.084` đến `19:19:01.923 UTC`, gồm `0.50s` backoff và `~4.2s` làm mới `aws-secretsmanager-caching` + kết nối lại MySQL).
-* **Minh chứng:** [evidence/w4/tv2_app_recover_w4.png](../evidence/w4/tv2_app_recover_w4.png) · [evidence/w4/tv2_secret_versions_w4.png](../evidence/w4/tv2_secret_versions_w4.png) · [evidence/w4/tv2_rotation_schedule_w4.png](../evidence/w4/tv2_rotation_schedule_w4.png)
+* **Minh chứng:** [evidence/w4/tv2_app_recover_w4.png](../evidence/w4/tv2_app_recover_w4.png) · [evidence/w4/tv2_secret_versions_w4.png](../evidence/w4/tv2_secret_versions_w4.png) · [evidence/w4/tv2_rotation_schedule_w4.png](../evidence/w4/tv2_rotation_schedule_w4.png) · [evidence/w4/tv2_lambda_rotation_logs_w4.png](../evidence/w4/tv2_lambda_rotation_logs_w4.png)
 
 ---
 
@@ -76,4 +78,4 @@
 ## 5. Xác nhận dừng tạm thời tài nguyên sau phiên kiểm thử ngày 29/12/2026
 
 * Ngay sau khi hoàn tất kiểm thử (lúc `02:25` sáng `29/12/2026` giờ VN), TV2 đã dừng EC2 `i-09f2fd4c0db03e43e` (`Stopped`) và kích hoạt `Stop temporarily` cho RDS `rds-mysql-password-rotation` (`Stopping`) để tiết kiệm ngân sách Learner Lab.
-* **Minh chứng dừng tạm thời sau phiên 29/12:** [evidence/w4/tv2_ec2_stopped_29_12.png](../evidence/w4/tv2_ec2_stopped_29_12.png) · [evidence/w4/tv2_rds_stopping_29_12.png](../evidence/w4/tv2_rds_stopping_29_12.png) *(ảnh dừng chốt cuối kỳ `tv2_ec2_stopped.png` & `tv2_rds_stopped.png` sẽ chụp bổ sung sau khi quay xong Video Demo ngày 31/12)*.
+* **Minh chứng dừng tạm thời sau phiên 29–30/12:** [evidence/w4/tv2_ec2_stopped_29_12.png](../evidence/w4/tv2_ec2_stopped_29_12.png) · [evidence/w4/tv2_rds_stopping_29_12.png](../evidence/w4/tv2_rds_stopping_29_12.png) · [evidence/w4/tv2_rds_stopped_30_12.png](../evidence/w4/tv2_rds_stopped_30_12.png) *(xác nhận RDS đã chuyển hẳn sang `Stopped temporarily` lúc `03:08` sáng `30/12/2026`; ảnh dừng chốt cuối kỳ `tv2_ec2_stopped.png` & `tv2_rds_stopped.png` sẽ chụp bổ sung sau khi quay xong Video Demo ngày 31/12)*.
