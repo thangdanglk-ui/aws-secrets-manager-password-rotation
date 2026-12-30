@@ -358,21 +358,21 @@ Chỉ thực hiện sau khi đã quay xong video demo và xác nhận không c�
 
 | Nội dung | Giá trị thực tế |
 | :--- | :--- |
-| Thời điểm Start Lab | …… |
-| Thời điểm RDS `available` | …… |
-| Thời điểm log bắt đầu rotation | …… |
-| Thời điểm hoàn tất (`finishSecret`) | …… |
-| `LastRotatedDate` mới | …… |
-| Version `AWSCURRENT` mới | …… (chỉ ghi 8 ký tự đầu nếu muốn gọn) |
-| Version `AWSPREVIOUS` | …… |
-| Còn `AWSPENDING`? | Có / Không |
-| Alarm trong lúc rotation | `OK` / `ALARM` / khác: …… |
-| Email SNS nhận được? | Có / Không; thời điểm: …… |
-| `RotationRules` sau khi đổi về 7 ngày | …… |
-| `NextRotationDate` sau khi đổi | …… |
-| EC2 sau cleanup | `stopped` lúc …… |
-| RDS sau cleanup | `stopped` lúc …… |
-| Ghi chú sự cố (nếu có) | …… |
+| Thời điểm Start Lab | Khoảng `19:45` ngày 29/12/2026 (EC2 `LaunchTime = 19:45:02 +07`); credentials mới được cập nhật lúc `19:47:23 +07` |
+| Thời điểm RDS `available` | `19:52:16 +07` ngày 29/12/2026 (yêu cầu Start RDS lúc `19:47:58 +07`) |
+| Thời điểm log bắt đầu rotation | `20:08:01 +07` (CloudTrail `RotationStarted`); log `INIT_START` lúc `20:08:01.968 +07` |
+| Thời điểm hoàn tất (`finishSecret`) | `20:08:04.173` – `20:08:04.189 +07`; CloudTrail `RotationSucceeded` lúc `20:08:04 +07` |
+| `LastRotatedDate` mới | `2026-12-29 20:08:04.203 +07:00` |
+| Version `AWSCURRENT` mới | `ab489a1d-8906-489a-92ff-f256e77ea8f2` (`ab489a1d…`) |
+| Version `AWSPREVIOUS` | `66b95630-1419-4079-86c7-9c35e6da38e8` (`66b95630…`) |
+| Còn `AWSPENDING`? | Không (log `finishSecret: AWSPENDING removed from version ab489a1d…`; mô tả secret chỉ còn 2 version `AWSCURRENT` và `AWSPREVIOUS`) |
+| Alarm trong lúc rotation | `OK` (không có log ERROR trong stream rotation; alarm giữ trạng thái `OK`) |
+| Email SNS nhận được? | Không chạy lại test cảnh báo trong buổi này; subscription SNS được kiểm tra `Confirmed = 1`, `Pending = 0` lúc `19:47:57 +07`; luồng gửi email đã kiểm chứng ở Tuần 3 (4/4 SNS actions) |
+| `RotationRules` sau khi đổi về 7 ngày | `{'AutomaticallyAfterDays': 7}` (gọi `rotate_secret(..., RotateImmediately=False)` lúc `20:09:33 +07`; version `AWSCURRENT`/`AWSPREVIOUS` không đổi) |
+| `NextRotationDate` sau khi đổi | `2027-01-06 06:59:59 +07:00` (sau mốc 01/01/2027) |
+| EC2 sau cleanup | `stopped` – đã Stop lúc `02:35:39 +07` ngày 30/12/2026 (do snapshot `20:30:07 +07` ngày 29/12 ghi nhận EC2 vẫn `running`), trạng thái `stopped` xác nhận qua API lúc `02:35:53 +07`; chưa có ảnh Console, sẽ chụp bổ sung trong phiên Lab ngắn |
+| RDS sau cleanup | `stopped` – snapshot API lúc `20:30:07 +07` ngày 29/12 và `02:35:18 +07` ngày 30/12 xác nhận `stopped`; chưa có ảnh Console, sẽ chụp bổ sung trong phiên Lab ngắn |
+| Ghi chú sự cố (nếu có) | Không có sự cố rotation. Sau khi rotation thành công, lịch tạm thời do Secrets Manager tính `AutomaticallyAfterDays = 365` với `NextRotationDate = 2027-12-29 20:59:59 +07`; nhóm đã chủ động cập nhật về 7 ngày. Phiên Lab kết thúc lúc khoảng `20:40:20 +07` (API trả `AccessDeniedException`/`ExpiredToken`), nên cần phiên ngắn ngày 30/12 để chụp bổ sung minh chứng và xác nhận trạng thái Stop cuối cùng. |
 
 ---
 
@@ -392,17 +392,17 @@ Chỉ thực hiện sau khi đã quay xong video demo và xác nhận không c�
 
 ## 9. Checklist trước khi kết thúc Tuần 4 (TV1)
 
-- [ ] Có ảnh minh chứng lịch rotation trước cửa sổ 29/12.
-- [ ] Có ảnh log `createSecret → setSecret → testSecret → finishSecret` của kỳ 29/12.
-- [ ] Có ảnh Versions với `AWSCURRENT` mới, `AWSPREVIOUS` cũ, không có `AWSPENDING`.
-- [ ] Có ảnh lịch rotation sau khi đổi về 7 ngày và `NextRotationDate` sau 01/01/2027.
-- [ ] Có ảnh EC2/RDS `stopped` sau buổi 29/12.
-- [ ] Có ảnh SNS `Confirmed`, 0 `Pending` (và email SNS nếu chạy lại test Alarm).
+- [ ] Có ảnh minh chứng lịch rotation trước cửa sổ 29/12. *(chưa chụp kịp; đã đối chiếu bằng ảnh `tv1_01_secret_schedule_28dec.png` và snapshot API trước cửa sổ)*
+- [ ] Có ảnh log `createSecret → setSecret → testSecret → finishSecret` của kỳ 29/12. *(chờ phiên Lab ngắn để chụp lại)*
+- [x] Có ảnh Versions với `AWSCURRENT` mới, `AWSPREVIOUS` cũ, không có `AWSPENDING`. (`tv1_09_rotation_versions_after_29dec.png`)
+- [ ] Có ảnh lịch rotation sau khi đổi về 7 ngày và `NextRotationDate` sau 01/01/2027. *(API đã xác nhận; chờ phiên Lab ngắn để chụp)*
+- [ ] Có ảnh EC2/RDS `stopped` sau buổi 29/12. *(API đã xác nhận; chờ phiên Lab ngắn để chụp)*
+- [x] Có ảnh SNS `Confirmed`, 0 `Pending` (và email SNS nếu chạy lại test Alarm). (`tv1_05_sns_confirmed_28dec.png`; chưa chạy lại test Alarm trong Tuần 4)
 - [ ] Có ảnh Dashboard và Security Group sau khi hoàn thiện.
 - [ ] Có ảnh/minh chứng chi phí theo service và theo tag.
-- [ ] Đã điền đầy đủ Mục 7 bằng số liệu thật.
+- [x] Đã điền đầy đủ Mục 7 bằng số liệu thật. *(còn cập nhật bổ sung sau khi chụp ảnh và chốt cleanup)*
 - [ ] Đã cập nhật worklog Tuần 4, AI declaration và báo cáo tổng kết.
-- [ ] Mọi ảnh nằm trong `evidence/w4/`, không chứa mật khẩu/Access Key/Session Token.
-- [ ] Đã commit đúng người, đúng nhánh, trải phiên; không backdate.
+- [ ] Mọi ảnh nằm trong `evidence/w4/`, không chứa mật khẩu/Access Key/Session Token. *(đã kiểm tra 6 ảnh hiện có)*
+- [x] Đã commit đúng người, đúng nhánh, trải phiên; không backdate. *(commit kết quả rotation ngày 30/12/2026)*
 
 Chi tiết tên file và nội dung từng ảnh xem tại [`week4_tv1_evidence_checklist.md`](week4_tv1_evidence_checklist.md).
