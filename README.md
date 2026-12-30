@@ -50,6 +50,7 @@ aws-secrets-manager-password-rotation/
 │   ├── runbooks/
 │   │   ├── week2_tv1_runbook.md           # Hướng dẫn triển khai Tuần 2 (EC2, Lambda rotation)
 │   │   ├── week3_tv1_runbook.md           # Hướng dẫn triển khai Tuần 3: Rotation monitoring, SNS Alarm, kiểm chứng
+│   │   ├── week4_demo_runbook.md          # Kịch bản quay video demo cuối kỳ (≤ 10 phút, 2 thành viên)
 │   │   ├── week4_tv1_runbook.md           # Runbook Tuần 4: xác nhận rotation kế tiếp, Dashboard, SG hardening, chi phí, cleanup
 │   │   └── week4_tv1_evidence_checklist.md # Checklist ảnh minh chứng Tuần 4 (TV1)
 │   └── worklogs/
