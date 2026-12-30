@@ -394,7 +394,7 @@ Chỉ thực hiện sau khi đã quay xong video demo và xác nhận không c�
 
 ## 9. Checklist trước khi kết thúc Tuần 4 (TV1)
 
-> Cập nhật trạng thái sau phiên 30/12/2026 (13:10 +07).
+> Cập nhật trạng thái sau phiên 30/12/2026 (13:05 +07).
 
 - [ ] Có ảnh minh chứng lịch rotation trước cửa sổ 29/12. *(không chụp kịp; đã đối chiếu bằng ảnh `tv1_01_secret_schedule_28dec.png` và snapshot API trước cửa sổ)*
 - [x] Có ảnh log `createSecret → setSecret → testSecret → finishSecret` của kỳ 29/12. (`tv1_08a`, `tv1_08b`, `tv1_08c` – tách 3 ảnh do màn hình 1366x768, một số dòng bị cắt mép phải; số liệu đầy đủ đã ghi trong Mục 7)

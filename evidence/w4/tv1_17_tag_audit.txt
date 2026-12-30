@@ -1,0 +1,46 @@
+Tag audit - account 043840724239 - region us-east-1 - captured 2026-12-30 13:03:52 +0700
+Source: AWS Resource Groups Tagging API get_resources(TagFilters=[Project=PasswordRotation])
+
+Resources tagged Project=PasswordRotation: 23
+  stack/pwrot-app-ec2/925703d0-f9e1-11f1-9f84-0affd46b34d1                 Project=PasswordRotation Owner=TranDangThang-24110333 Environment=Dev
+  stack/pwrot-dashboard/04f0d7e0-040f-11f2-9a0a-12fff6bdb7d1               Project=PasswordRotation Owner=TranDangThang-24110333 Environment=Dev
+  stack/pwrot-rotation-monitoring/dc254420-fffb-11f1-8f19-0affcc0394c7     Project=PasswordRotation Owner=TranDangThang-24110333 Environment=Dev
+  dashboard/pwrot-overview-dashboard                                       Project=PasswordRotation Owner=TranDangThang-24110333 Environment=Dev
+  alarm:pwrot-rotation-error-alarm                                         Project=PasswordRotation Owner=TranDangThang-24110333 Environment=Dev
+  instance/i-05129520536239757                                             Project=PasswordRotation Owner=TranDangThang-24110333 Environment=Dev
+  instance/i-0b0469f6e1efadf19                                             Project=PasswordRotation Owner=TranDangThang-24110333 Environment=Dev
+  internet-gateway/igw-0c756454b71b99231                                   Project=PasswordRotation Owner=TranDangThang-24110333 Environment=<none>
+  route-table/rtb-003aec5e652066de0                                        Project=PasswordRotation Owner=TranDangThang-24110333 Environment=<none>
+  route-table/rtb-062f1f6cdb8f8ce12                                        Project=PasswordRotation Owner=TranDangThang-24110333 Environment=<none>
+  security-group/sg-009d9e0898f353541                                      Project=PasswordRotation Owner=TranDangThang-24110333 Environment=Dev
+  security-group/sg-00e95e583c7cd8f54                                      Project=PasswordRotation Owner=TranDangThang-24110333 Environment=Dev
+  security-group/sg-06a49112b12ab79a1                                      Project=PasswordRotation Owner=TranDangThang-24110333 Environment=Dev
+  security-group/sg-0b1dd33e156813dd7                                      Project=PasswordRotation Owner=TranDangThang-24110333 Environment=<none>
+  subnet/subnet-00159fbf6a34eaa2c                                          Project=PasswordRotation Owner=TranDangThang-24110333 Environment=<none>
+  subnet/subnet-072125f4f54fe31a6                                          Project=PasswordRotation Owner=TranDangThang-24110333 Environment=<none>
+  subnet/subnet-0fb6cf59f13ec2038                                          Project=PasswordRotation Owner=TranDangThang-24110333 Environment=<none>
+  vpc-endpoint/vpce-04f05226a10064db7                                      Project=PasswordRotation Owner=TranDangThang-24110333 Environment=Dev
+  vpc/vpc-0538c104578bd19f1                                                Project=PasswordRotation Owner=TranDangThang-24110333 Environment=Dev
+  db:rds-mysql-password-rotation                                           Project=PasswordRotation Owner=TranDangThang-24110333 Environment=<none>
+  subgrp:stack-password-rotation-w1-rdssubnetgroup-5m0vjzpynw4y            Project=PasswordRotation Owner=TranDangThang-24110333 Environment=<none>
+  secret:rds-db-credentials-app-qVFLwY                                     Project=PasswordRotation Owner=TranDangThang-24110333 Environment=<none>
+  pwrot-rotation-alerts                                                    Project=PasswordRotation Owner=TranDangThang-24110333 Environment=Dev
+
+Note: tagging API index may briefly list recently terminated resources.
+EC2 instances (non-terminated):
+  i-0b0469f6e1efadf19 stopped t3.micro
+    SG sg-00e95e583c7cd8f54 ingress tcp 22-22 ['10.0.0.0/16']
+
+RDS instances:
+  rds-mysql-password-rotation stopped db.t3.micro mysql us-east-1a StorageEncrypted=False
+
+CloudWatch alarms:
+  pwrot-rotation-error-alarm OK StateUpdated=2026-12-25 08:38:15.746000+07:00
+
+CloudFormation stacks:
+  c240753a6036346l19067359t1w043840724239 CREATE_COMPLETE
+  pwrot-app-ec2 UPDATE_COMPLETE
+  pwrot-dashboard UPDATE_COMPLETE
+  pwrot-rotation-monitoring CREATE_COMPLETE
+  pwrot-rotation-network CREATE_COMPLETE
+  stack-password-rotation-w1 UPDATE_COMPLETE

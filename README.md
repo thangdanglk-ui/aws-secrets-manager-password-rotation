@@ -49,22 +49,27 @@ aws-secrets-manager-password-rotation/
 │   │   └── secret_caching_and_labrole.md  # Nghiên cứu Secret Caching & quy chuẩn LabRole
 │   ├── runbooks/
 │   │   ├── week2_tv1_runbook.md           # Hướng dẫn triển khai Tuần 2 (EC2, Lambda rotation)
-│   │   └── week3_tv1_runbook.md           # Hướng dẫn triển khai Tuần 3: Rotation monitoring, SNS Alarm, kiểm chứng
+│   │   ├── week3_tv1_runbook.md           # Hướng dẫn triển khai Tuần 3: Rotation monitoring, SNS Alarm, kiểm chứng
+│   │   ├── week4_tv1_runbook.md           # Runbook Tuần 4: xác nhận rotation kế tiếp, Dashboard, SG hardening, chi phí, cleanup
+│   │   └── week4_tv1_evidence_checklist.md # Checklist ảnh minh chứng Tuần 4 (TV1)
 │   └── worklogs/
 │       ├── worklog_week_1.md              # Worklog Tuần 1 (TV1: 10.5h; TV2: 8.5h)
 │       ├── worklog_week_2.md              # Worklog Tuần 2 (TV1: 9.5h; TV2: 9.0h)
-│       └── worklog_week_3.md              # Worklog Tuần 3 (TV1 & TV2)
+│       ├── worklog_week_3.md              # Worklog Tuần 3 (TV1 & TV2)
+│       └── worklog_week_4.md              # Worklog Tuần 4 (TV1 & TV2)
 ├── evidence/
 │   ├── w1/                                # Ảnh chụp màn hình minh chứng Tuần 1
 │   ├── w2/                                # Ảnh minh chứng Tuần 2 (EC2, VPC Endpoint, Lambda, rotation, CRUD/1045)
-│   └── w3/                                # Ảnh minh chứng Tuần 3 (Auto rotation, CloudWatch Alarm, E2E endpoints)
+│   ├── w3/                                # Ảnh minh chứng Tuần 3 (Auto rotation, CloudWatch Alarm, E2E endpoints)
+│   └── w4/                                # Ảnh minh chứng Tuần 4 (rotation 29/12, Dashboard, SG hardening, chi phí, tag audit)
 ├── infra/
 │   ├── vpc-rds-foundation.yaml            # Template CloudFormation dựng hạ tầng (Tuần 1)
-│   ├── app-ec2.yaml                       # EC2 ứng dụng t3.micro + LabInstanceProfile (Tuần 2)
+│   ├── app-ec2.yaml                       # EC2 ứng dụng t3.micro + LabInstanceProfile (Tuần 2; Tuần 4: SshAllowedCidr mặc định 10.0.0.0/16)
 │   ├── rotation-network.yaml              # SG + VPC Interface Endpoint cho Secrets Manager (Tuần 2)
 │   ├── rotation-lambda.yaml               # Lambda rotation + RotationSchedule (Tuần 2)
 │   ├── app-monitoring.yaml                # CloudWatch Log Group, Metric Filter & Alarm cho lỗi 1045 ứng dụng (Tuần 3)
-│   └── rotation-monitoring.yaml           # CloudWatch Metric Filter + Alarm + SNS cho lỗi rotation Lambda (Tuần 3)
+│   ├── rotation-monitoring.yaml           # CloudWatch Metric Filter + Alarm + SNS cho lỗi rotation Lambda (Tuần 3)
+│   └── cloudwatch-dashboard.yaml          # CloudWatch Dashboard tổng hợp pwrot-overview-dashboard (Tuần 4)
 ├── lambda/
 │   └── rotation/
 │       ├── lambda_function.py             # Lambda xoay vòng mật khẩu RDS MySQL (4 bước)
@@ -139,6 +144,29 @@ Chi tiết từng bước xem tại [`docs/runbooks/week2_tv1_runbook.md`](docs/
    ```
 5. **Kiểm chứng CloudWatch Alarm cho ứng dụng:** Chạy `python3 cloudwatch_logger.py --event APP_MYSQL_1045_EXHAUSTED` trên EC2 để gửi log lỗi giả lập và kiểm tra Alarm chuyển sang `ALARM` rồi tự phục hồi về `OK`.
 
+### Xác nhận rotation kỳ 29/12/2026, Dashboard & Hardening Tuần 4:
+Chi tiết từng bước, số liệu thật và danh sách ảnh xem tại [`docs/runbooks/week4_tv1_runbook.md`](docs/runbooks/week4_tv1_runbook.md) và [`docs/runbooks/week4_tv1_evidence_checklist.md`](docs/runbooks/week4_tv1_evidence_checklist.md). Tóm tắt:
+1. **Bật lại tài nguyên trước cửa sổ rotation:** Start Lab, bật RDS `rds-mysql-password-rotation` về `available` và EC2 trước `20:00 +07` ngày có lịch (29/12/2026). Kỳ rotation tự động đã chạy lúc `20:08:01–20:08:04 +07`, `AWSCURRENT` mới `ab489a1d…`, `AWSPREVIOUS` là `66b95630…`, không còn `AWSPENDING`; sau đó đổi lịch về `AutomaticallyAfterDays=7` (`NextRotationDate = 2027-01-06 06:59:59 +07`). Xem Mục 7 của runbook Tuần 4.
+2. **CloudWatch Dashboard (IaC):** Deploy `infra/cloudwatch-dashboard.yaml` (stack `pwrot-dashboard`, dashboard `pwrot-overview-dashboard`):
+   ```bash
+   aws cloudformation deploy \
+     --template-file infra/cloudwatch-dashboard.yaml \
+     --stack-name pwrot-dashboard \
+     --region us-east-1
+   ```
+   Template gồm các widget: Alarm `pwrot-rotation-error-alarm`, Lambda `lambda-rotation-mysql` (invocations/errors/throttles/duration), metric filter `PasswordRotation/RotationErrors`, RDS MySQL (connections/CPU), EC2 ứng dụng (CPU/status check) và Logs Insights của Lambda rotation. Khi CloudFormation thay thế EC2 instance, cập nhật tham số `AppInstanceId` (hiện tại `i-0b0469f6e1efadf19`).
+3. **Hardening Security Group:** `infra/app-ec2.yaml` đã đổi default `SshAllowedCidr` từ `0.0.0.0/0` thành `10.0.0.0/16` (chỉ SSH nội bộ VPC; truy cập bình thường qua SSM Session Manager). Cập nhật stack:
+   ```bash
+   aws cloudformation deploy \
+     --template-file infra/app-ec2.yaml \
+     --stack-name pwrot-app-ec2 \
+     --parameter-overrides SshAllowedCidr=10.0.0.0/16 \
+     --region us-east-1
+   ```
+   Lưu ý: CloudFormation tạo instance mới `i-0b0469f6e1efadf19` và terminate instance cũ `i-05129520536239757`; nhớ Stop instance mới sau khi kiểm tra.
+4. **Chi phí & Cleanup:** xem mục dưới và `docs/cost_report_w4.md`.
+
 ### Dọn dẹp / Tắt tài nguyên bảo vệ Budget (Cleanup):
-* **Sau mỗi buổi thực hành**: Truy cập AWS RDS Console, chọn database `rds-mysql-password-rotation` -> chọn **Actions** -> **Stop temporarily** (và Stop EC2 `ec2-app-password-rotation` nếu đang chạy) để dừng tính phí máy chủ.
-* **Xóa hoàn toàn khi kết thúc đồ án**: Vào AWS CloudFormation Console -> Chọn các stack `pwrot-rotation-network`, `pwrot-app-ec2`, stack Tuần 1 -> Bấm **Delete** để giải phóng toàn bộ tài nguyên, đảm bảo an toàn tuyệt đối cho ngân sách $100.
+* **Sau mỗi buổi thực hành**: Stop RDS `rds-mysql-password-rotation` (**Actions → Stop temporarily**) và Stop EC2 `i-0b0469f6e1efadf19` (`ec2-app-password-rotation`) để dừng tính phí máy chủ. Luôn xác minh trạng thái `stopped` bằng Console/API và chụp ảnh minh chứng (`evidence/w4/tv1_11b_ec2_replaced_stopped_30dec.png`, `tv1_12_rds_stopped_after_29dec.png`).
+* **Kiểm tra chi phí:** Cost Explorer/API ngày 30/12/2026 (01–30/12, Usage): **$44.0585 / $50** – RDS `$37.3371`, VPC `$6.1038`, EC2-Other `$0.2563`, Secrets Manager `$0.2430`, Cost Explorer `$0.0500`, EC2 `$0.0489`, CloudWatch `$0.0191`, còn lại `$0.0002`. RDS đang stopped vẫn tính phí storage; VPC Interface Endpoint tính phí theo giờ. Chi tiết: `docs/cost_report_w4.md`.
+* **Xóa hoàn toàn khi kết thúc đồ án (sau khi quay video demo):** Vào AWS CloudFormation Console, xóa theo thứ tự `pwrot-rotation-monitoring`, `pwrot-dashboard`, `pwrot-app-ec2`, `pwrot-rotation-network`, cuối cùng là `stack-password-rotation-w1`. Không xóa Secret/Lambda/Log Group/SNS trước khi quay video; không xóa tài nguyên của tài khoản TV2 (`2249-8152-2404`); chỉ tuyên bố đã xóa khi CloudFormation báo `DELETE_COMPLETE` và đã chụp ảnh minh chứng.

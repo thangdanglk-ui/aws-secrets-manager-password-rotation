@@ -3,7 +3,7 @@
 > **Tài khoản:** `0438-4072-4239` – **Region:** `us-east-1`  
 > **Thư mục lưu ảnh:** `evidence/w4/`  
 > **Quy ước tên file:** `tv1_<số thứ tự>_<nội dung>_<ngày chụp>.png` (ví dụ `tv1_01_secret_schedule_28dec.png`).  
-> **Trạng thái cập nhật lúc `13:10 +07` ngày 30/12/2026:** đã có **27 tệp** trong `evidence/w4/` của TV1 (5 ảnh ngày 28/12, 1 ảnh Versions chụp 30/12 02:37, 20 ảnh chụp trong phiên 30/12 11:53–13:03 và 1 tệp audit tag `.txt`). Các ảnh còn thiếu là ảnh trước cửa sổ 29/12 (không chụp kịp, đã đối chiếu API), ảnh email SNS (không chạy lại test trong Tuần 4) và ảnh cleanup cuối kỳ (chỉ chụp sau khi quay video demo).
+> **Trạng thái cập nhật lúc `13:05 +07` ngày 30/12/2026:** đã có **27 tệp** trong `evidence/w4/` của TV1 (5 ảnh ngày 28/12, 1 ảnh Versions chụp 30/12 02:37, 20 ảnh chụp trong phiên 30/12 11:53–13:03 và 1 tệp audit tag `.txt`). Các ảnh còn thiếu là ảnh trước cửa sổ 29/12 (không chụp kịp, đã đối chiếu API), ảnh email SNS (không chạy lại test trong Tuần 4) và ảnh cleanup cuối kỳ (chỉ chụp sau khi quay video demo).
 
 ---
 
