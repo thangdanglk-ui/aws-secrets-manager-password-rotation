@@ -44,7 +44,8 @@ aws-secrets-manager-password-rotation/
 │   │   ├── architecture_diagram_v1.md     # Sơ đồ kiến trúc v1 & giải trình dịch vụ (Tuần 1)
 │   │   ├── architecture_diagram_v1.png    # Hình ảnh sơ đồ kiến trúc v1
 │   │   ├── architecture_v2.md             # Thiết kế kiến trúc v2: Rotation tự động, Cache Retry & CloudWatch (Tuần 3)
-│   │   └── architecture_v2.png            # Hình ảnh sơ đồ kiến trúc v2 (Tuần 3)
+│   │   ├── architecture_v2.png            # Hình ảnh sơ đồ kiến trúc v2 (Tuần 3)
+│   │   └── architecture_final.png         # Sơ đồ kiến trúc cuối cùng (Tuần 4: bổ sung Dashboard, SG hardening, NextRotationDate 06/01/2027)
 │   ├── research/
 │   │   └── secret_caching_and_labrole.md  # Nghiên cứu Secret Caching & quy chuẩn LabRole
 │   ├── runbooks/
