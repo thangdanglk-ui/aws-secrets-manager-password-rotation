@@ -44,11 +44,12 @@ Parameters:
 
   SshAllowedCidr:
     Type: String
-    Default: 0.0.0.0/0
+    Default: 10.0.0.0/16
     MinLength: 9
     Description: >
-      CIDR allowed to SSH (port 22). For safety, replace 0.0.0.0/0 with
-      your public IP in /32 form (for example 203.0.113.10/32).
+      CIDR allowed to SSH (port 22). Defaults to the project VPC CIDR because
+      the team connects through SSM Session Manager; restrict further or
+      override with a specific /32 when direct SSH is required.
 
   LatestAmiId:
     Type: 'AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>'
