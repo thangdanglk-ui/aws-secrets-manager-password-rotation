@@ -1,0 +1,190 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  AWS CloudFormation Template - Week 4 (Member 1):
+  CloudWatch Dashboard for the database password rotation system,
+  covering the rotation Lambda, its error metric/alarm, CloudWatch Logs,
+  RDS MySQL and the application EC2 instance.
+  Project: Automated Database Password Rotation with Secrets Manager.
+  Student: Tran Dang Thang (MSSV: 24110333).
+
+Parameters:
+  ProjectName:
+    Type: String
+    Default: PasswordRotation
+    Description: Project tag value for cost tracking
+
+  OwnerName:
+    Type: String
+    Default: TranDangThang-24110333
+    Description: Owner tag value
+
+  DashboardName:
+    Type: String
+    Default: pwrot-overview-dashboard
+    MinLength: 1
+    MaxLength: 255
+    Description: CloudWatch Dashboard name
+
+  LambdaFunctionName:
+    Type: String
+    Default: lambda-rotation-mysql
+    Description: Existing rotation Lambda function name
+
+  LambdaLogGroupName:
+    Type: String
+    Default: /aws/lambda/lambda-rotation-mysql
+    Description: Existing CloudWatch Log Group of the rotation Lambda
+
+  RotationErrorAlarmName:
+    Type: String
+    Default: pwrot-rotation-error-alarm
+    Description: Existing CloudWatch Alarm for rotation errors
+
+  ErrorMetricNamespace:
+    Type: String
+    Default: PasswordRotation
+    Description: Namespace of the RotationErrors metric produced by the metric filter
+
+  ErrorMetricName:
+    Type: String
+    Default: RotationErrors
+    Description: Metric name produced by the metric filter
+
+  DbInstanceIdentifier:
+    Type: String
+    Default: rds-mysql-password-rotation
+    Description: Existing RDS MySQL DB instance identifier
+
+  AppInstanceId:
+    Type: String
+    Default: i-0b0469f6e1efadf19
+    Description: Existing application EC2 instance ID
+
+Resources:
+  RotationDashboard:
+    Type: AWS::CloudWatch::Dashboard
+    Properties:
+      DashboardName: !Ref DashboardName
+      DashboardBody: !Sub |
+        {
+          "widgets": [
+            {
+              "type": "text",
+              "x": 0, "y": 0, "width": 24, "height": 2,
+              "properties": {
+                "markdown": "# Automated Database Password Rotation - TV1 Overview\nRegion `${AWS::Region}` | Account `${AWS::AccountId}` | Project `${ProjectName}` | Owner `${OwnerName}`\nWidgets: rotation Lambda metrics, rotation error metric and alarm, Lambda logs, RDS MySQL and EC2 telemetry."
+              }
+            },
+            {
+              "type": "alarm",
+              "x": 0, "y": 2, "width": 24, "height": 3,
+              "properties": {
+                "title": "Rotation error alarm status",
+                "alarms": [
+                  "arn:aws:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:${RotationErrorAlarmName}"
+                ]
+              }
+            },
+            {
+              "type": "metric",
+              "x": 0, "y": 5, "width": 12, "height": 6,
+              "properties": {
+                "title": "Rotation Lambda - invocations, errors, throttles",
+                "region": "${AWS::Region}",
+                "view": "timeSeries",
+                "stacked": false,
+                "period": 300,
+                "stat": "Sum",
+                "metrics": [
+                  [ "AWS/Lambda", "Invocations", "FunctionName", "${LambdaFunctionName}", { "label": "Invocations", "stat": "Sum" } ],
+                  [ ".", "Errors", ".", ".", { "label": "Errors", "stat": "Sum", "color": "#d13212" } ],
+                  [ ".", "Throttles", ".", ".", { "label": "Throttles", "stat": "Sum", "color": "#ff7f0e" } ]
+                ]
+              }
+            },
+            {
+              "type": "metric",
+              "x": 12, "y": 5, "width": 12, "height": 6,
+              "properties": {
+                "title": "Rotation Lambda - duration (ms)",
+                "region": "${AWS::Region}",
+                "view": "timeSeries",
+                "stacked": false,
+                "period": 300,
+                "metrics": [
+                  [ "AWS/Lambda", "Duration", "FunctionName", "${LambdaFunctionName}", { "label": "Duration avg", "stat": "Average" } ],
+                  [ ".", ".", ".", ".", { "label": "Duration max", "stat": "Maximum", "yAxis": "right" } ]
+                ]
+              }
+            },
+            {
+              "type": "metric",
+              "x": 0, "y": 11, "width": 12, "height": 6,
+              "properties": {
+                "title": "Rotation error metric (metric filter)",
+                "region": "${AWS::Region}",
+                "view": "timeSeries",
+                "stacked": false,
+                "period": 300,
+                "stat": "Sum",
+                "metrics": [
+                  [ "${ErrorMetricNamespace}", "${ErrorMetricName}", { "label": "RotationErrors", "stat": "Sum", "color": "#d13212" } ]
+                ],
+                "annotations": {
+                  "horizontal": [
+                    { "label": "Alarm threshold (1)", "value": 1 }
+                  ]
+                }
+              }
+            },
+            {
+              "type": "metric",
+              "x": 12, "y": 11, "width": 12, "height": 6,
+              "properties": {
+                "title": "RDS MySQL - connections and CPU",
+                "region": "${AWS::Region}",
+                "view": "timeSeries",
+                "stacked": false,
+                "period": 300,
+                "metrics": [
+                  [ "AWS/RDS", "DatabaseConnections", "DBInstanceIdentifier", "${DbInstanceIdentifier}", { "label": "Connections avg", "stat": "Average" } ],
+                  [ ".", "CPUUtilization", ".", ".", { "label": "CPU % avg", "stat": "Average", "yAxis": "right" } ]
+                ]
+              }
+            },
+            {
+              "type": "metric",
+              "x": 0, "y": 17, "width": 12, "height": 6,
+              "properties": {
+                "title": "Application EC2 - CPU and status check failures",
+                "region": "${AWS::Region}",
+                "view": "timeSeries",
+                "stacked": false,
+                "period": 300,
+                "metrics": [
+                  [ "AWS/EC2", "CPUUtilization", "InstanceId", "${AppInstanceId}", { "label": "CPU % avg", "stat": "Average" } ],
+                  [ ".", "StatusCheckFailed", ".", ".", { "label": "StatusCheckFailed sum", "stat": "Sum", "color": "#d13212" } ]
+                ]
+              }
+            },
+            {
+              "type": "log",
+              "x": 12, "y": 17, "width": 12, "height": 8,
+              "properties": {
+                "title": "Rotation Lambda logs (createSecret -> setSecret -> testSecret -> finishSecret)",
+                "region": "${AWS::Region}",
+                "query": "SOURCE '${LambdaLogGroupName}' | fields @timestamp, @message | sort @timestamp desc | limit 40",
+                "view": "table"
+              }
+            }
+          ]
+        }
+
+Outputs:
+  DashboardName:
+    Description: CloudWatch Dashboard name
+    Value: !Ref RotationDashboard
+
+  DashboardConsoleUrl:
+    Description: Console URL of the CloudWatch Dashboard
+    Value: !Sub 'https://${AWS::Region}.console.aws.amazon.com/cloudwatch/home?region=${AWS::Region}#dashboards:name=${RotationDashboard}'
