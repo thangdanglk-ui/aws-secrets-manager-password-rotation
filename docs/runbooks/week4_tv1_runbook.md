@@ -1,7 +1,7 @@
 # Runbook Tuần 4 – Thành viên 1: Xác nhận kỳ rotation kế tiếp, SNS, Dashboard & Cleanup
 
 > **Tài khoản:** AWS Academy Learner Lab `0438-4072-4239` – Region `us-east-1`  
-> **Tài nguyên chính:** Secret `rds-db-credentials-app` (`…-qVFLwY`), Lambda `lambda-rotation-mysql`, RDS `rds-mysql-password-rotation`, EC2 `i-05129520536239757` (`ec2-app-password-rotation`), SNS topic `pwrot-rotation-alerts`, CloudWatch Alarm `pwrot-rotation-error-alarm`.  
+> **Tài nguyên chính:** Secret `rds-db-credentials-app` (`…-qVFLwY`), Lambda `lambda-rotation-mysql`, RDS `rds-mysql-password-rotation`, EC2 `i-0b0469f6e1efadf19` (`ec2-app-password-rotation`, thay thế `i-05129520536239757` khi cập nhật Security Group ngày 30/12/2026), SNS topic `pwrot-rotation-alerts`, CloudWatch Alarm `pwrot-rotation-error-alarm`, Dashboard `pwrot-overview-dashboard`.  
 > **Hạn nộp Tuần 4:** `01/01/2027` – thư mục `P618_24110333_24110384`.  
 > **Nguyên tắc bảo mật:** Không in/lưu mật khẩu RDS, `SecretString`, Access Key hay Session Token trong repo, tài liệu, ảnh chụp hoặc tin nhắn. Chỉ Stop RDS/EC2 khi nghỉ; không xóa Secret/Lambda/CloudFormation stack trước khi quay video demo.
 
@@ -288,39 +288,37 @@ Kết quả mong đợi:
 
 ---
 
-## 5. CloudWatch Dashboard & Security Hardening (phần việc Tuần 4)
+## 5. CloudWatch Dashboard & Security Hardening (đã thực hiện ngày 30/12/2026)
 
-> Phần này là **kế hoạch triển khai**, chỉ ghi kết quả thực tế sau khi đã tạo/cập nhật và chụp ảnh. Không ghi là đã hoàn thành trước khi làm.
+> Kết quả thực tế trong phiên 30/12/2026 (11:45–13:05 +07). Mọi thay đổi tài nguyên đều thực hiện bằng boto3/CloudFormation, không sửa tay trên Console (trừ thao tác đọc/chụp ảnh).
 
-### 5.1. CloudWatch Dashboard
+### 5.1. CloudWatch Dashboard – ĐÃ TRIỂN KHAI
 
-Mục tiêu: một dashboard tổng hợp phục vụ demo và báo cáo, thể hiện được cả tầng rotation và tầng ứng dụng.
+- Template: `infra/cloudwatch-dashboard.yaml` (CloudFormation, `AWS::CloudWatch::Dashboard` tên `pwrot-overview-dashboard`), tag `Project=PasswordRotation`, `Owner=TranDangThang-24110333`, `Environment=Dev`, `ManagedBy=CloudFormation`.
+- Stack: `pwrot-dashboard` tại `us-east-1` – trạng thái `CREATE_COMPLETE`, sau đó `UPDATE_COMPLETE` để cập nhật tham số `AppInstanceId` từ `i-05129520536239757` sang `i-0b0469f6e1efadf19` (instance hiện tại sau khi cập nhật Security Group).
+- Nội dung dashboard:
+  - Tiêu đề + dòng ngữ cảnh (Region, Account, Project, Owner, danh sách widget).
+  - Widget alarm `pwrot-rotation-error-alarm` (trạng thái `OK`).
+  - Widget `Rotation Lambda - invocations, errors, throttles` và `Rotation Lambda - duration (ms)`.
+  - Widget `Rotation error metric (metric filter)` ngưỡng cảnh báo 1.
+  - Widget `RDS MySQL - connections and CPU`.
+  - Widget `Application EC2 - CPU and status check failures`.
+  - Widget `Rotation Lambda logs (createSecret -> setSecret -> testSecret -> finishSecret)` dùng Logs Insights `SOURCE '/aws/lambda/lambda-rotation-mysql' ...`.
+- Minh chứng: `evidence/w4/tv1_18_dashboard_overview.png` (12:15) và `evidence/w4/tv1_18b_dashboard_widgets.png` (12:18); ảnh chụp ở cửa sổ `3d`, thấy Account `0438-4072-4239`, Region `us-east-1`, taskbar.
+- Lưu ý khi chụp: CloudWatch Dashboard tải chậm; nên chờ ~14–16 giây, bấm `3d` (hoặc dùng URL `...dashboard/pwrot-overview-dashboard?start=PT72H`) rồi cuộn xuống để chụp đủ các widget.
 
-Widget đề xuất:
+### 5.2. Hardening Security Group của EC2 ứng dụng – ĐÃ THỰC HIỆN
 
-| Nhóm | Metric / Nguồn | Ý nghĩa |
-| :--- | :--- | :--- |
-| Rotation Lambda | Namespace `AWS/Lambda`, FunctionName `lambda-rotation-mysql`: `Invocations`, `Errors`, `Duration`, `Throttles` | Theo dõi hoạt động và lỗi của hàm rotation |
-| Rotation lỗi nghiệp vụ | Namespace `PasswordRotation`, metric `RotationErrors`; Alarm `pwrot-rotation-error-alarm` | Lỗi được Metric Filter trích từ log Lambda |
-| RDS | Namespace `AWS/RDS`, DBInstanceIdentifier `rds-mysql-password-rotation`: `CPUUtilization`, `DatabaseConnections`, `FreeStorageSpace` | Sức khỏe RDS trong lúc demo/rotation |
-| Ứng dụng | Namespace `PasswordRotation/Application`: `AppMysql1045RetryCount`, `AppMysql1045ExhaustedCount`; Alarm `pwrot-app-mysql-1045-exhausted` | Phát hiện app gặp lỗi 1045 khi cache còn mật khẩu cũ |
+Hiện trạng trước khi sửa: `infra/app-ec2.yaml` có tham số `SshAllowedCidr` mặc định `0.0.0.0/0` cho cổng 22. Nhóm đã chuyển sang dùng **SSM Session Manager** để truy cập EC2, không cần mở SSH ra toàn Internet.
 
-Cách triển khai dự kiến:
+Đã thực hiện:
 
-- Tạo `infra/cloudwatch-dashboard.yaml` (CloudFormation) chứa `AWS::CloudWatch::Dashboard` tên `pwrot-overview-dashboard`, tham số hóa tên Lambda/RDS/Alarm nếu cần.
-- Deploy stack `pwrot-dashboard` tại `us-east-1`; kiểm tra dashboard hiển thị dữ liệu; chụp ảnh full-screen `tv1_10_dashboard.png`.
-- Nếu CloudFormation dashboard gặp hạn chế quyền/quota, có thể tạo dashboard thủ công trên Console nhưng vẫn ghi rõ trong báo cáo và cập nhật lại IaC sau.
-
-### 5.2. Hardening Security Group của EC2 ứng dụng
-
-Hiện trạng: `infra/app-ec2.yaml` có tham số `SshAllowedCidr` mặc định `0.0.0.0/0` cho cổng 22. Nhóm đã chuyển sang dùng **SSM Session Manager** để truy cập EC2, không cần mở SSH ra toàn Internet.
-
-Hướng xử lý dự kiến:
-
-- Sửa default `SshAllowedCidr` trong `infra/app-ec2.yaml` thành `10.0.0.0/16` (VPC CIDR) hoặc bỏ hẳn ingress cổng 22 nếu không còn dùng SSH.
-- Cập nhật stack `pwrot-app-ec2` với tham số `SshAllowedCidr` mới; kiểm tra EC2 → Security Groups → inbound rules chỉ còn nguồn trong VPC hoặc không còn rule 22.
-- Chụp ảnh `tv1_11_sg_hardened.png`.
-- Lưu ý: Không thay đổi RDS `StorageEncrypted` trong Tuần 4 vì có thể yêu cầu thay thế/tạo lại DB instance, ảnh hưởng dữ liệu và thời gian nộp; ghi nhận đây là hạn chế/lesson learned trong báo cáo nếu chưa xử lý.
+- Sửa default `SshAllowedCidr` trong `infra/app-ec2.yaml` từ `0.0.0.0/0` thành `10.0.0.0/16` (VPC CIDR); bổ sung mô tả: dùng SSM Session Manager, chỉ override `/32` khi cần SSH trực tiếp.
+- Cập nhật stack `pwrot-app-ec2` với tham số `SshAllowedCidr=10.0.0.0/16` – `UPDATE_COMPLETE` lúc khoảng `12:08–12:09 +07` ngày 30/12/2026.
+- **Lưu ý quan trọng:** CloudFormation tạo instance mới `i-0b0469f6e1efadf19` (thay cho `i-05129520536239757` bị terminate) trong quá trình update; instance mới được Stop ngay sau đó (khoảng `12:09–12:10`) để giữ chi phí thấp. Cả hai instance cùng tên `ec2-app-password-rotation`, `t3.micro`, `LabRole`, VPC `vpc-0538c104578bd19f1`; instance mới có private IP `10.0.1.69`.
+- Kiểm tra bằng API (`describe_security_groups`): Security Group `sg-00e95e583c7cd8f54` chỉ còn 1 inbound rule `tcp/22` từ `10.0.0.0/16`, không còn `0.0.0.0/0`; egress `-1` tới `0.0.0.0/0`.
+- Minh chứng: `evidence/w4/tv1_19_sg_hardened.png` (12:12), `evidence/w4/tv1_11b_ec2_replaced_stopped_30dec.png` (12:20), `evidence/w4/tv1_11_ec2_stopped_after_29dec.png` (12:04, instance cũ trước khi thay thế).
+- **Hạn chế ghi nhận:** Không thay đổi RDS `StorageEncrypted` trong Tuần 4 vì có thể yêu cầu thay thế/tạo lại DB instance, ảnh hưởng dữ liệu và thời gian nộp; API xác nhận `StorageEncrypted=False` – ghi nhận là hạn chế/lesson learned trong báo cáo.
 
 ---
 
@@ -332,7 +330,8 @@ Hướng xử lý dự kiến:
   - Nhóm theo `SERVICE` để thấy RDS, VPC, Secrets Manager, EC2, CloudWatch, Cost Explorer.
   - Nhóm theo tag `Project` / `Owner` nếu dữ liệu tag khả dụng; nếu Cost Explorer không hỗ trợ đầy đủ, dùng **Tag Editor / Resource Groups** để liệt kê tài nguyên và ghi chú trung thực trong báo cáo.
 - Ghi nhận số liệu thực tế vào `docs/cost_report_w4.md` (không ước lượng thay cho số liệu thật).
-- Lưu ý ngân sách: tại 28/12/2026 đã dùng `$42.38/$50`; RDS đang stopped vẫn tính storage khoảng vài cent/ngày và VPC Interface Endpoint vẫn tính phí theo giờ.
+- **Kết quả ngày 30/12/2026 (Cost Explorer API, `2026-12-01` → `2026-12-31`, lọc `RECORD_TYPE=Usage`):** tổng `$44.0585` – RDS `$37.3371`, VPC `$6.1038`, EC2-Other `$0.2563`, Secrets Manager `$0.2430`, Cost Explorer `$0.0500`, EC2-Compute `$0.0489`, CloudWatch `$0.0191`, KMS/S3/SNS/Events/CloudShell/CloudFormation/Lambda `$0.0002`; các ngày 25–29/12: `$1.0512`, `$0.5910`, `$0.5910`, `$0.6772`, `$0.6696` (ngày 30/12 chưa có dữ liệu tại thời điểm truy vấn). Ngân sách Lab hiển thị `$50`; còn khoảng `$5.94`. Ghi nhận đây là **usage** theo Cost Explorer (chưa thấy credit Lab trừ vào trong API).
+- **Theo tag:** Cost Explorer `Group by = Tag` hiển thị `No tags` (Cost Allocation Tags chưa được bật trong Learner Lab – minh chứng `tv1_14b_cost_explorer_tag_no_tags.png`); bù bằng `evidence/w4/tv1_17_tag_audit.txt` từ Resource Groups Tagging API: 23 tài nguyên gắn `Project=PasswordRotation`, `Owner=TranDangThang-24110333`.
 
 ### 6.2. Cleanup sau mỗi buổi
 
@@ -370,8 +369,11 @@ Chỉ thực hiện sau khi đã quay xong video demo và xác nhận không c�
 | Email SNS nhận được? | Không chạy lại test cảnh báo trong buổi này; subscription SNS được kiểm tra `Confirmed = 1`, `Pending = 0` lúc `19:47:57 +07`; luồng gửi email đã kiểm chứng ở Tuần 3 (4/4 SNS actions) |
 | `RotationRules` sau khi đổi về 7 ngày | `{'AutomaticallyAfterDays': 7}` (gọi `rotate_secret(..., RotateImmediately=False)` lúc `20:09:33 +07`; version `AWSCURRENT`/`AWSPREVIOUS` không đổi) |
 | `NextRotationDate` sau khi đổi | `2027-01-06 06:59:59 +07:00` (sau mốc 01/01/2027) |
-| EC2 sau cleanup | `stopped` – đã Stop lúc `02:35:39 +07` ngày 30/12/2026 (do snapshot `20:30:07 +07` ngày 29/12 ghi nhận EC2 vẫn `running`), trạng thái `stopped` xác nhận qua API lúc `02:35:53 +07`; chưa có ảnh Console, sẽ chụp bổ sung trong phiên Lab ngắn |
-| RDS sau cleanup | `stopped` – snapshot API lúc `20:30:07 +07` ngày 29/12 và `02:35:18 +07` ngày 30/12 xác nhận `stopped`; chưa có ảnh Console, sẽ chụp bổ sung trong phiên Lab ngắn |
+| EC2 sau cleanup | `stopped` – đã Stop lúc `02:35:39 +07` ngày 30/12/2026 (do snapshot `20:30:07 +07` ngày 29/12 ghi nhận EC2 vẫn `running`), trạng thái `stopped` xác nhận qua API lúc `02:35:53 +07`. Ảnh `tv1_11_ec2_stopped_after_29dec.png` chụp lúc `12:04` ngày 30/12 (instance `i-05129520536239757`). Khi cập nhật Security Group lúc `12:08–12:09`, CloudFormation thay thế instance cũ bằng `i-0b0469f6e1efadf19`; instance mới đã được Stop và chụp ảnh `tv1_11b_ec2_replaced_stopped_30dec.png` lúc `12:20`. |
+| RDS sau cleanup | `stopped` – snapshot API lúc `20:30:07 +07` ngày 29/12 và `02:35:18 +07` ngày 30/12 xác nhận `stopped`; ảnh `tv1_12_rds_stopped_after_29dec.png` chụp lúc `12:04` ngày 30/12 (`Stopped temporarily`); API lúc `13:03` ngày 30/12 vẫn `stopped`. |
+| Ảnh minh chứng bổ sung ngày 30/12 | Log rotation: `tv1_08a`, `tv1_08b`, `tv1_08c` (12:00–12:03); lịch sau rotation: `tv1_10` (11:53); CloudTrail `RotationSucceeded` 20:08:04: `tv1_15` (12:06); `RotationStarted` 20:08:01: `tv1_15b` (12:07); Alarm `OK`: `tv1_16` (12:05); Dashboard: `tv1_18`, `tv1_18b` (12:15, 12:18); Security Group: `tv1_19` (12:12). |
+| Dashboard / Security Group | Stack `pwrot-dashboard` `CREATE_COMPLETE` rồi `UPDATE_COMPLETE` (cập nhật `AppInstanceId`) – dashboard `pwrot-overview-dashboard` hiển thị đủ widget; stack `pwrot-app-ec2` `UPDATE_COMPLETE` với `SshAllowedCidr=10.0.0.0/16` – inbound `tcp/22` chỉ từ `10.0.0.0/16` (`sg-00e95e583c7cd8f54`). |
+| Chi phí lúc 13:03 ngày 30/12 | Usage `01–30/12`: `$44.0585` (RDS `$37.3371`, VPC `$6.1038`, còn lại `$0.6176`); hạn mức Lab hiển thị `$50`. Tag Cost Explorer `No tags` (chưa bật Cost Allocation Tags); Tagging API: 23 tài nguyên `Project=PasswordRotation`. |
 | Ghi chú sự cố (nếu có) | Không có sự cố rotation. Sau khi rotation thành công, lịch tạm thời do Secrets Manager tính `AutomaticallyAfterDays = 365` với `NextRotationDate = 2027-12-29 20:59:59 +07`; nhóm đã chủ động cập nhật về 7 ngày. Phiên Lab kết thúc lúc khoảng `20:40:20 +07` (API trả `AccessDeniedException`/`ExpiredToken`), nên cần phiên ngắn ngày 30/12 để chụp bổ sung minh chứng và xác nhận trạng thái Stop cuối cùng. |
 
 ---
@@ -392,17 +394,20 @@ Chỉ thực hiện sau khi đã quay xong video demo và xác nhận không c�
 
 ## 9. Checklist trước khi kết thúc Tuần 4 (TV1)
 
-- [ ] Có ảnh minh chứng lịch rotation trước cửa sổ 29/12. *(chưa chụp kịp; đã đối chiếu bằng ảnh `tv1_01_secret_schedule_28dec.png` và snapshot API trước cửa sổ)*
-- [ ] Có ảnh log `createSecret → setSecret → testSecret → finishSecret` của kỳ 29/12. *(chờ phiên Lab ngắn để chụp lại)*
+> Cập nhật trạng thái sau phiên 30/12/2026 (13:10 +07).
+
+- [ ] Có ảnh minh chứng lịch rotation trước cửa sổ 29/12. *(không chụp kịp; đã đối chiếu bằng ảnh `tv1_01_secret_schedule_28dec.png` và snapshot API trước cửa sổ)*
+- [x] Có ảnh log `createSecret → setSecret → testSecret → finishSecret` của kỳ 29/12. (`tv1_08a`, `tv1_08b`, `tv1_08c` – tách 3 ảnh do màn hình 1366x768, một số dòng bị cắt mép phải; số liệu đầy đủ đã ghi trong Mục 7)
 - [x] Có ảnh Versions với `AWSCURRENT` mới, `AWSPREVIOUS` cũ, không có `AWSPENDING`. (`tv1_09_rotation_versions_after_29dec.png`)
-- [ ] Có ảnh lịch rotation sau khi đổi về 7 ngày và `NextRotationDate` sau 01/01/2027. *(API đã xác nhận; chờ phiên Lab ngắn để chụp)*
-- [ ] Có ảnh EC2/RDS `stopped` sau buổi 29/12. *(API đã xác nhận; chờ phiên Lab ngắn để chụp)*
-- [x] Có ảnh SNS `Confirmed`, 0 `Pending` (và email SNS nếu chạy lại test Alarm). (`tv1_05_sns_confirmed_28dec.png`; chưa chạy lại test Alarm trong Tuần 4)
-- [ ] Có ảnh Dashboard và Security Group sau khi hoàn thiện.
-- [ ] Có ảnh/minh chứng chi phí theo service và theo tag.
-- [x] Đã điền đầy đủ Mục 7 bằng số liệu thật. *(còn cập nhật bổ sung sau khi chụp ảnh và chốt cleanup)*
-- [ ] Đã cập nhật worklog Tuần 4, AI declaration và báo cáo tổng kết.
-- [ ] Mọi ảnh nằm trong `evidence/w4/`, không chứa mật khẩu/Access Key/Session Token. *(đã kiểm tra 6 ảnh hiện có)*
-- [x] Đã commit đúng người, đúng nhánh, trải phiên; không backdate. *(commit kết quả rotation ngày 30/12/2026)*
+- [x] Có ảnh lịch rotation sau khi đổi về 7 ngày và `NextRotationDate` sau 01/01/2027. (`tv1_10_rotation_schedule_reset_29dec.png` – Next Jan 5 2027 23:59:59 UTC = 06/01/2027 06:59:59 +07)
+- [x] Có ảnh EC2/RDS `stopped` sau buổi 29/12. (`tv1_11`, `tv1_11b`, `tv1_12`)
+- [x] Có ảnh CloudTrail `RotationStarted`/`RotationSucceeded` và Alarm `OK`. (`tv1_15`, `tv1_15b`, `tv1_16`)
+- [x] Có ảnh SNS `Confirmed`, 0 `Pending`. (`tv1_05_sns_confirmed_28dec.png`; không chạy lại test cảnh báo trong Tuần 4, kế thừa kiểm chứng Tuần 3)
+- [x] Có ảnh Dashboard và Security Group sau khi hoàn thiện. (`tv1_18`, `tv1_18b`, `tv1_19`)
+- [x] Có ảnh/minh chứng chi phí theo service và theo tag. (`tv1_13`, `tv1_13a–d`, `tv1_14b` + `tv1_17_tag_audit.txt`; Cost Explorer không có dữ liệu tag do chưa bật Cost Allocation Tags)
+- [x] Đã điền đầy đủ Mục 7 bằng số liệu thật. *(đã bổ sung kết quả Dashboard/SG/chi phí ngày 30/12)*
+- [ ] Đã cập nhật worklog Tuần 4, AI declaration và báo cáo tổng kết. *(đang thực hiện)*
+- [x] Mọi ảnh nằm trong `evidence/w4/`, không chứa mật khẩu/Access Key/Session Token. *(đã kiểm tra bằng mắt toàn bộ ảnh TV1)*
+- [x] Đã commit đúng người, đúng nhánh, trải phiên; không backdate. *(commit kết quả rotation ngày 30/12/2026 và các commit theo đầu việc)*
 
 Chi tiết tên file và nội dung từng ảnh xem tại [`week4_tv1_evidence_checklist.md`](week4_tv1_evidence_checklist.md).
