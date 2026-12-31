@@ -39,5 +39,4 @@
 ## 3. Phân tích ngắn & Kế hoạch Dừng tài nguyên (Cleanup)
 
 1. **Dịch vụ chi phối chi phí:** RDS MySQL (`$10.60`, 64.4%) và VPC Interface Endpoint (`$5.37`, 32.6%) chiếm tới **97% tổng chi phí**. Việc dừng tạm thời RDS/EC2 sau mỗi phiên kiểm thử giúp tài khoản TV2 giữ mức tiêu thụ chỉ `$16.46` (thấp hơn đáng kể so với tài khoản TV1 do thời gian bật RDS ngắn hơn), tuy nhiên phí lưu trữ RDS và phí theo giờ của VPC Interface Endpoint vẫn tiếp tục phát sinh cho tới khi xóa stack cuối đồ án.
-2. **Trạng thái Cleanup sau Demo (31/12/2026):**
-   > *(Sẽ cập nhật minh chứng dừng chốt cuối kỳ `evidence/w4/tv2_rds_stopped.png` và `evidence/w4/tv2_ec2_stopped.png` trong Commit #5 sau khi hoàn tất quay Video Demo ngày 31/12/2026. Không xóa stack/secret trước khi hoàn tất vấn đáp.)*
+2. **Trạng thái tài nguyên sau các phiên kiểm thử (31/12/2026):** EC2 và RDS đã dừng (stopped) sau các phiên kiểm thử; minh chứng: [evidence/w4/tv2_ec2_stopped_29_12.png](../evidence/w4/tv2_ec2_stopped_29_12.png) và [evidence/w4/tv2_rds_stopped_30_12.png](../evidence/w4/tv2_rds_stopped_30_12.png). Stack `pwrot-app-monitoring` được giữ lại làm minh chứng giám sát ứng dụng.
