@@ -1,0 +1,43 @@
+[2026-12-31 20:43:15 +07] TAI KHOAN: 043840724239 | ARN: arn:aws:sts::043840724239:assumed-role/voclabs/user5693527=24110333@student.hcmute.edu.vn | REGION: us-east-1
+[2026-12-31 20:43:15 +07] === TIEP TUC CLEANUP TV1 (sau khi xoa cac stack chinh) ===
+[2026-12-31 20:43:17 +07] --> Xoa Lambda lambda-rotation-mysql
+[2026-12-31 20:43:17 +07]     Da gui lenh xoa Lambda
+[2026-12-31 20:43:19 +07] --> Xoa log group /aws/lambda/lambda-rotation-mysql
+[2026-12-31 20:43:26 +07] Cho Lambda va ENI cua Lambda bien mat (toi da 10 phut)...
+[2026-12-31 20:43:27 +07]     ... con Lambda=[] ENI=['eni-0bf1ca5ef4233a555', 'eni-06f8962ddb2c9e2bd']
+[2026-12-31 20:44:30 +07]     ... con Lambda=[] ENI=['eni-06f8962ddb2c9e2bd', 'eni-0bf1ca5ef4233a555']
+[2026-12-31 20:45:34 +07]     ... con Lambda=[] ENI=['eni-06f8962ddb2c9e2bd', 'eni-0bf1ca5ef4233a555']
+[2026-12-31 20:46:47 +07]     ... con Lambda=[] ENI=['eni-0bf1ca5ef4233a555', 'eni-06f8962ddb2c9e2bd']
+[2026-12-31 20:47:52 +07]     ... con Lambda=[] ENI=['eni-0bf1ca5ef4233a555', 'eni-06f8962ddb2c9e2bd']
+[2026-12-31 20:48:56 +07]     ... con Lambda=[] ENI=['eni-0bf1ca5ef4233a555', 'eni-06f8962ddb2c9e2bd']
+[2026-12-31 20:50:00 +07]     ... con Lambda=[] ENI=['eni-0bf1ca5ef4233a555', 'eni-06f8962ddb2c9e2bd']
+[2026-12-31 20:51:04 +07]     ... con Lambda=[] ENI=['eni-0bf1ca5ef4233a555', 'eni-06f8962ddb2c9e2bd']
+[2026-12-31 20:52:10 +07]     ... con Lambda=[] ENI=['eni-0bf1ca5ef4233a555', 'eni-06f8962ddb2c9e2bd']
+[2026-12-31 20:53:14 +07]     ... con Lambda=[] ENI=['eni-0bf1ca5ef4233a555', 'eni-06f8962ddb2c9e2bd']
+[2026-12-31 20:54:17 +07]     CANH BAO: van con Lambda/ENI sau 10 phut
+[2026-12-31 20:54:17 +07] === Luot xoa stack 1 ===
+[2026-12-31 20:54:18 +07]     Stack pwrot-rotation-network: DELETE_FAILED
+[2026-12-31 20:54:18 +07] --> Delete stack pwrot-rotation-network (trang thai DELETE_FAILED)
+[2026-12-31 21:03:33 +07]     DELETE_COMPLETE: pwrot-rotation-network
+[2026-12-31 21:03:33 +07]     Stack stack-password-rotation-w1: DELETE_FAILED
+[2026-12-31 21:03:33 +07] --> Delete stack stack-password-rotation-w1 (trang thai DELETE_FAILED)
+[2026-12-31 21:03:45 +07]     DELETE_COMPLETE: stack-password-rotation-w1
+[2026-12-31 21:03:50 +07] === Luot xoa stack 2 ===
+[2026-12-31 21:03:50 +07]     Khong con stack du an nao.
+[2026-12-31 21:03:50 +07] === KIEM KE SAU CLEANUP ===
+[2026-12-31 21:03:51 +07] STACK con ton tai: c240753a6036346l19067359t1w043840724239 = CREATE_COMPLETE [LAB - GIU NGUYEN]
+[2026-12-31 21:03:51 +07]   pwrot-rotation-monitoring: khong con trong describe_stacks
+[2026-12-31 21:03:51 +07]   pwrot-dashboard: khong con trong describe_stacks
+[2026-12-31 21:03:52 +07]   pwrot-app-ec2: khong con trong describe_stacks
+[2026-12-31 21:03:52 +07]   pwrot-rotation-network: khong con trong describe_stacks
+[2026-12-31 21:03:52 +07]   stack-password-rotation-w1: khong con trong describe_stacks
+[2026-12-31 21:03:54 +07] EC2 chua terminate: khong co
+[2026-12-31 21:03:56 +07] RDS con lai: khong co
+[2026-12-31 21:03:56 +07] Lambda du an: khong co
+[2026-12-31 21:03:58 +07] Log group du an: khong co
+[2026-12-31 21:04:00 +07] Secret du an: khong co
+[2026-12-31 21:04:01 +07] SNS du an: khong co
+[2026-12-31 21:04:03 +07] Alarm du an: khong co
+[2026-12-31 21:04:03 +07] Dashboard du an: khong co
+[2026-12-31 21:04:03 +07] VPC endpoint du an con active: khong co
+[2026-12-31 21:04:03 +07] === KET THUC ===
