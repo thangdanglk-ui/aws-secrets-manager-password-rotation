@@ -9,8 +9,8 @@
 
 ## 1. Chi phí tháng 12/2026 theo Dịch vụ (Cost Explorer – Usage, chưa trừ Credit)
 
-* **Phương pháp đo:** Trên AWS Academy Learner Lab, khoản `Credit` (giá trị âm) bù trừ `Usage` (giá trị dương) khiến tổng ròng hiển thị `$0.00`. Để phản ánh đúng chi phí tiêu thụ thực tế so với ngân sách `$100`, báo cáo lọc theo `Charge type / RECORD_TYPE = Usage` trên cả giao diện **Cost Explorer** và API **`ce.get_cost_and_usage`**.
-* **Minh chứng:** [evidence/w4/tv2_cost_service.png](../evidence/w4/tv2_cost_service.png) · [evidence/w4/tv2_tag_audit.png](../evidence/w4/tv2_tag_audit.png) · [evidence/w4/tv2_account_context_w4.png](../evidence/w4/tv2_account_context_w4.png)
+* **Phương pháp đo:** Trên AWS Academy Learner Lab, khoản `Credit` (giá trị âm) bù trừ `Usage` (giá trị dương) khiến tổng ròng hiển thị `$0.00`. Để phản ánh đúng chi phí tiêu thụ thực tế so với **hạn mức `$50` hiển thị trên giao diện Learner Lab** (`Used $17.8 of $50` lúc `16:05` ngày `31/12/2026`), báo cáo lọc theo `Charge type / RECORD_TYPE = Usage` trên cả giao diện **Cost Explorer** và API **`ce.get_cost_and_usage`**.
+* **Minh chứng:** [evidence/w4/tv2_cost_service.png](../evidence/w4/tv2_cost_service.png) · [evidence/w4/tv2_tag_audit.png](../evidence/w4/tv2_tag_audit.png) · [evidence/w4/tv2_account_context_w4.png](../evidence/w4/tv2_account_context_w4.png) · [evidence/w4/tv2_budget_limit.png](../evidence/w4/tv2_budget_limit.png)
 
 | Dịch vụ AWS | Chi phí tháng 12/2026 (USD) | Tỷ trọng | Ghi chú thực tế |
 | :--- | :---: | :---: | :--- |
@@ -21,7 +21,7 @@
 | **Amazon EC2 – Compute** | **$0.05** (`$0.0520`) | 0.3% | Instance `t3.micro` (`i-09f2fd4c0db03e43e`) chỉ bật ngắn trong các phiên kiểm thử. |
 | **Amazon CloudWatch** | **$0.02** (`$0.0219`) | 0.1% | Log Groups (`/aws/ec2/password-rotation-app`, `/aws/lambda/lambda-rotation-mysql`), Metric Filters và CloudWatch Alarm. |
 | **AWS KMS / Amazon S3 / CloudWatch Events** | **< $0.01** (`$0.0003`) | ~0.0% | KMS `$0.0002`, S3 `$0.0001`, CloudWatch Events `$0.0000`. |
-| **Tổng cộng** | **$16.46** (`$16.4641`) | **100%** | **An toàn tuyệt đối trong ngân sách `$100` Learner Lab (~16.5% hạn mức).** |
+| **Tổng cộng** | **$16.46** (`$16.4641`) | **100%** | **An toàn trong hạn mức `$50` Learner Lab (`Used $17.8 of $50` trên màn hình Lab lúc `16:05` ngày `31/12/2026`, tức ~`35.6%` hạn mức).** |
 
 ---
 
@@ -39,5 +39,8 @@
 ## 3. Phân tích ngắn & Kế hoạch Dừng tài nguyên (Cleanup)
 
 1. **Dịch vụ chi phối chi phí:** RDS MySQL (`$10.60`, 64.4%) và VPC Interface Endpoint (`$5.37`, 32.6%) chiếm tới **97% tổng chi phí**. Việc dừng tạm thời RDS/EC2 sau mỗi phiên kiểm thử giúp tài khoản TV2 giữ mức tiêu thụ chỉ `$16.46` (thấp hơn đáng kể so với tài khoản TV1 do thời gian bật RDS ngắn hơn), tuy nhiên phí lưu trữ RDS và phí theo giờ của VPC Interface Endpoint vẫn tiếp tục phát sinh cho tới khi xóa stack cuối đồ án.
-2. **Trạng thái Cleanup sau Demo (31/12/2026):**
-   > *(Sẽ cập nhật minh chứng dừng chốt cuối kỳ `evidence/w4/tv2_rds_stopped.png` và `evidence/w4/tv2_ec2_stopped.png` trong Commit #5 sau khi hoàn tất quay Video Demo ngày 31/12/2026. Không xóa stack/secret trước khi hoàn tất vấn đáp.)*
+2. **Trạng thái Dừng tài nguyên & Cleanup cuối kỳ (01/01/2027):**
+   * **Dừng chốt cuối kỳ ngay sau quay Video Demo (`13:32 – 13:38` ngày `01/01/2027`):** Đã dừng EC2 `i-09f2fd4c0db03e43e` (`Stopped`) và `Stop temporarily` RDS `rds-mysql-password-rotation` (`Stopped temporarily`): [evidence/w4/tv2_ec2_stopped.png](../evidence/w4/tv2_ec2_stopped.png) · [evidence/w4/tv2_rds_stopped.png](../evidence/w4/tv2_rds_stopped.png).
+   * **Hoàn tất xóa toàn bộ tài nguyên (Cleanup) lúc `14:15 – 14:20` ngày `01/01/2027`:**
+     * Xóa sạch **4/4 CloudFormation stacks** theo đúng thứ tự (`pwrot-app-monitoring` → `pwrot-rotation-lambda` → `pwrot-rotation-network` → `stack-password-rotation`), tất cả đạt trạng thái **`DELETE_COMPLETE`** (đồng thời terminate thủ công EC2 `i-09f2fd4c0db03e43e` và xóa Security Group `launch-wizard-1` tạo từ Tuần 2): [evidence/w4/tv2_cleanup_cfn_deleted.png](../evidence/w4/tv2_cleanup_cfn_deleted.png).
+     * Xác minh danh sách tài nguyên trên tài khoản `2249-8152-2404` (`us-east-1`) đã sạch hoàn toàn: EC2 `i-09f2fd4c0db03e43e` ở trạng thái **`Terminated`** ([evidence/w4/tv2_cleanup_ec2.png](../evidence/w4/tv2_cleanup_ec2.png)), RDS **`Databases (0)`** ([evidence/w4/tv2_cleanup_rds.png](../evidence/w4/tv2_cleanup_rds.png)), Secrets Manager **`No secrets`** ([evidence/w4/tv2_cleanup_secrets.png](../evidence/w4/tv2_cleanup_secrets.png)), CloudWatch Alarms **`Alarms (0)`** ([evidence/w4/tv2_cleanup_alarms.png](../evidence/w4/tv2_cleanup_alarms.png)), và Lambda `lambda-rotation-mysql` cùng Log Group `/aws/ec2/password-rotation-app` đã bị xóa kèm stack tương ứng (không còn phát sinh chi phí định kỳ sau thời điểm cleanup).

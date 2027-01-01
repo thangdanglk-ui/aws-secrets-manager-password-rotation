@@ -75,7 +75,7 @@
 
 ---
 
-## 5. Xác nhận dừng tạm thời tài nguyên sau phiên kiểm thử ngày 29/12/2026
+## 5. Xác nhận dừng tài nguyên sau kiểm thử & sau khi quay Video Demo
 
-* Ngay sau khi hoàn tất kiểm thử (lúc `02:25` sáng `29/12/2026` giờ VN), TV2 đã dừng EC2 `i-09f2fd4c0db03e43e` (`Stopped`) và kích hoạt `Stop temporarily` cho RDS `rds-mysql-password-rotation` (`Stopping`) để tiết kiệm ngân sách Learner Lab.
-* **Minh chứng dừng tạm thời sau phiên 29–30/12:** [evidence/w4/tv2_ec2_stopped_29_12.png](../evidence/w4/tv2_ec2_stopped_29_12.png) · [evidence/w4/tv2_rds_stopping_29_12.png](../evidence/w4/tv2_rds_stopping_29_12.png) · [evidence/w4/tv2_rds_stopped_30_12.png](../evidence/w4/tv2_rds_stopped_30_12.png) *(xác nhận RDS đã chuyển hẳn sang `Stopped temporarily` lúc `03:08` sáng `30/12/2026`; ảnh dừng chốt cuối kỳ `tv2_ec2_stopped.png` & `tv2_rds_stopped.png` sẽ chụp bổ sung sau khi quay xong Video Demo ngày 31/12)*.
+* Sau phiên kiểm thử ngày `29–30/12/2026`, TV2 đã dừng EC2 `i-09f2fd4c0db03e43e` (`Stopped`) và `Stop temporarily` cho RDS `rds-mysql-password-rotation` (chuyển sang `Stopped temporarily` lúc `03:08` sáng `30/12/2026`): [evidence/w4/tv2_ec2_stopped_29_12.png](../evidence/w4/tv2_ec2_stopped_29_12.png) · [evidence/w4/tv2_rds_stopping_29_12.png](../evidence/w4/tv2_rds_stopping_29_12.png) · [evidence/w4/tv2_rds_stopped_30_12.png](../evidence/w4/tv2_rds_stopped_30_12.png).
+* Ngay sau khi hoàn tất quay Video Demo cuối kỳ (ngày `01/01/2027`, lúc `13:32 – 13:38` giờ VN), TV2 tiếp tục dừng chốt cuối kỳ cả EC2 `i-09f2fd4c0db03e43e` (`Stopped`) và RDS `rds-mysql-password-rotation` (chuyển sang `Stopped temporarily` lúc `13:32` ngày `01/01/2027`): [evidence/w4/tv2_ec2_stopped.png](../evidence/w4/tv2_ec2_stopped.png) · [evidence/w4/tv2_rds_stopped.png](../evidence/w4/tv2_rds_stopped.png).
